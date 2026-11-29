@@ -25,8 +25,8 @@ class SettingsRepository(private val settingsDao: SettingsDao) : LlmConfigSource
         settingsDao.updateDarkMode(isDarkMode)
     }
 
-    suspend fun updateHighContrastMode(isHighContrast: Boolean) {
-        settingsDao.updateHighContrastMode(isHighContrast)
+    suspend fun updateContrastLevel(level: Int) {
+        settingsDao.updateContrastLevel(level)
     }
 
     suspend fun updateDynamicColor(isDynamicColor: Boolean) {

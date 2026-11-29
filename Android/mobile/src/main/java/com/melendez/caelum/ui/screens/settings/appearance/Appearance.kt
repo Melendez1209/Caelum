@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Gesture
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Colorize
+import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LightMode
@@ -44,8 +45,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
@@ -66,15 +69,16 @@ import com.melendez.caelum.ui.components.LocalDynamicColorSwitch
 import com.melendez.caelum.ui.components.LocalPaletteStyleIndex
 import com.melendez.caelum.ui.components.LocalScreenType
 import com.melendez.caelum.ui.components.LocalSeedColor
+import com.melendez.caelum.ui.components.PreferenceDropdown
 import com.melendez.caelum.ui.components.PreferenceItem
 import com.melendez.caelum.ui.components.PreferenceSwitch
-import com.melendez.caelum.ui.components.PreferenceSwitchWithDivider
 import com.melendez.caelum.ui.components.SharedTopBar
 import com.melendez.caelum.ui.navigation.Navigator
 import com.melendez.caelum.ui.screens.Screens
 import com.melendez.caelum.ui.theme.DEFAULT_SEED_COLOR
 import com.melendez.caelum.util.settings.DarkThemePreference
 import com.melendez.caelum.util.settings.PreferenceUtil
+import com.melendez.caelum.util.settings.contrastLevels
 import com.melendez.caelum.util.settings.STYLE_MONOCHROME
 import com.melendez.caelum.util.settings.STYLE_TONAL_SPOT
 import com.melendez.caelum.util.settings.paletteStyles
@@ -111,6 +115,13 @@ fun Appearance_Content(modifier: Modifier, navigator: Navigator) {
     val preferenceUtil: PreferenceUtil = viewModel()
     val settings = preferenceUtil.settings.collectAsStateWithLifecycle(initialValue = null)
     val isSystemInDarkTheme = isSystemInDarkTheme()
+    val darkThemePreference = DarkThemePreference(
+        darkThemeValue = settings.value?.darkThemeValue
+            ?: DarkThemePreference.FOLLOW_SYSTEM,
+        contrastLevel = settings.value?.contrastLevel
+            ?: DarkThemePreference.CONTRAST_STANDARD
+    )
+    val isDarkTheme = darkThemePreference.isDarkTheme(isSystemInDarkTheme)
 
 
     val pageCount = ColorList.size + 1
@@ -207,40 +218,45 @@ fun Appearance_Content(modifier: Modifier, navigator: Navigator) {
             }
         }
         item {
-
-            val darkThemePreference = DarkThemePreference(
-                darkThemeValue = settings.value?.darkThemeValue
-                    ?: DarkThemePreference.FOLLOW_SYSTEM,
-                isHighContrastModeEnabled = settings.value?.isHighContrastMode == true
-            )
-
-            val isDarkTheme = darkThemePreference.isDarkTheme(isSystemInDarkTheme)
-
-            PreferenceSwitchWithDivider(
+            PreferenceDropdown(
                 title = stringResource(id = R.string.dark_theme),
                 icon = if (isDarkTheme)
                     Icons.Rounded.DarkMode
                 else Icons.Rounded.LightMode,
-                isChecked = isDarkTheme,
                 description = darkThemePreference.getDarkThemeDesc(),
-                onChecked = {
+                options = listOf(
+                    stringResource(id = R.string.follow_system),
+                    stringResource(id = R.string.on),
+                    stringResource(id = R.string.off),
+                ),
+                selectedIndex = darkThemePreference.darkThemeValue - DarkThemePreference.FOLLOW_SYSTEM,
+                onSelected = { index ->
                     preferenceUtil.modifyDarkThemePreference(
-                        if (isDarkTheme)
-                            DarkThemePreference.OFF
-                        else DarkThemePreference.ON
+                        DarkThemePreference.FOLLOW_SYSTEM + index,
+                        darkThemePreference.contrastLevel
                     )
                 },
-                onClick = { navigator.navigate(Screens.Dark) },
             )
         }
         item {
-            PreferenceItem(
-                title = stringResource(R.string.language),
-                icon = Icons.Rounded.Language,
-                description = LocalConfiguration.current.locales[0].toDisplayName(),
-            ) {
-                navigator.navigate(Screens.Language)
-            }
+            PreferenceDropdown(
+                title = stringResource(id = R.string.contrast),
+                description = stringResource(id = R.string.contrast_desc),
+                icon = Icons.Rounded.Contrast,
+                options = listOf(
+                    stringResource(id = R.string.contrast_standard),
+                    stringResource(id = R.string.contrast_medium),
+                    stringResource(id = R.string.contrast_high),
+                ),
+                selectedIndex =
+                    contrastLevels.indexOf(darkThemePreference.contrastLevel).coerceAtLeast(0),
+                onSelected = { index ->
+                    preferenceUtil.modifyDarkThemePreference(
+                        darkThemePreference.darkThemeValue,
+                        contrastLevels[index]
+                    )
+                },
+            )
         }
 
         // Add predictive back gesture settings item(Android 14+)

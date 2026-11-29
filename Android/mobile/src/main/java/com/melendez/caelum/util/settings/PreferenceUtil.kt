@@ -25,6 +25,13 @@ val paletteStyles = listOf(
     PaletteStyle.Monochrome,
 )
 
+/** Contrast options in dropdown order, matching the Theme Builder Standard / Medium / High steps. */
+val contrastLevels = listOf(
+    DarkThemePreference.CONTRAST_STANDARD,
+    DarkThemePreference.CONTRAST_MEDIUM,
+    DarkThemePreference.CONTRAST_HIGH,
+)
+
 val subjectKeys = listOf(
     "physics",
     "chemistry",
@@ -84,14 +91,12 @@ class PreferenceUtil(application: Application) : AndroidViewModel(application) {
     }
 
     fun modifyDarkThemePreference(
-        darkThemeValue: Int = DarkThemePreference.FOLLOW_SYSTEM,
-        isHighContrastModeEnabled: Boolean = false
+        darkThemeValue: Int,
+        contrastLevel: Int
     ) {
         viewModelScope.launch {
-            if (darkThemeValue != DarkThemePreference.FOLLOW_SYSTEM) {
-                repository.updateDarkMode(darkThemeValue)
-            }
-            repository.updateHighContrastMode(isHighContrastModeEnabled)
+            repository.updateDarkMode(darkThemeValue)
+            repository.updateContrastLevel(contrastLevel)
         }
     }
 
@@ -166,12 +171,17 @@ class PreferenceUtil(application: Application) : AndroidViewModel(application) {
 
 data class DarkThemePreference(
     val darkThemeValue: Int = FOLLOW_SYSTEM,
-    val isHighContrastModeEnabled: Boolean = false,
+    val contrastLevel: Int = CONTRAST_STANDARD,
 ) {
     companion object {
         const val FOLLOW_SYSTEM = 1
         const val ON = 2
         const val OFF = 3
+
+        // Material 3 contrast levels, matching the Theme Builder Standard / Medium / High steps.
+        const val CONTRAST_STANDARD = 0
+        const val CONTRAST_MEDIUM = 1
+        const val CONTRAST_HIGH = 2
     }
 
     fun isDarkTheme(isSystemInDarkTheme: Boolean): Boolean {

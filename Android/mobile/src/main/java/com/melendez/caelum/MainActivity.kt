@@ -63,7 +63,6 @@ import com.melendez.caelum.ui.screens.settings.General
 import com.melendez.caelum.ui.screens.settings.LlmSettings
 import com.melendez.caelum.ui.screens.settings.Settings
 import com.melendez.caelum.ui.screens.settings.appearance.Appearance
-import com.melendez.caelum.ui.screens.settings.appearance.Dark
 import com.melendez.caelum.ui.screens.settings.appearance.Language
 import com.melendez.caelum.ui.theme.CaelumTheme
 import com.melendez.caelum.ui.theme.DEFAULT_SEED_COLOR
@@ -162,7 +161,7 @@ class MainActivity : AppCompatActivity() {
             ) {
                 CaelumTheme(
                     darkTheme = isDarkTheme,
-                    isHighContrastModeEnabled = darkThemePreference.isHighContrastModeEnabled
+                    contrastLevel = darkThemePreference.contrastLevel
                 ) {
                     Surface(modifier = Modifier.fillMaxSize()) {
 
@@ -173,7 +172,6 @@ class MainActivity : AppCompatActivity() {
                                     Screens.Settings,
                                     Screens.General,
                                     Screens.Appearance,
-                                    Screens.Dark,
                                     Screens.Language,
                                     Screens.About,
                                     Screens.Signin,
@@ -228,9 +226,6 @@ class MainActivity : AppCompatActivity() {
                                     }
                                     entry<Screens.General> {
                                         General(navigator = navigator)
-                                    }
-                                    entry<Screens.Dark> {
-                                        Dark(navigator = navigator)
                                     }
                                     entry<Screens.Language> {
                                         Language(navigator = navigator)

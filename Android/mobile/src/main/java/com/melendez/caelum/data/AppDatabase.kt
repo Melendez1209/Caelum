@@ -70,7 +70,8 @@ abstract class AppDatabase : RoomDatabase() {
                             Log.d(TAG, "Database opened successfully")
                         }
                     })
-                    .fallbackToDestructiveMigration(false) // Add fallback for development
+                    // The Android database is pre-release, so a schema change simply rebuilds it.
+                    .fallbackToDestructiveMigration(dropAllTables = true)
                     .build().also {
                         Log.d(TAG, "Database instance built successfully")
                     }

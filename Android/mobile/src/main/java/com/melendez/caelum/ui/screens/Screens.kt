@@ -18,9 +18,6 @@ sealed class Screens : NavKey {
     data object Appearance : NavKey
 
     @Serializable
-    data object Dark : NavKey
-
-    @Serializable
     data object Language : NavKey
 
     /**

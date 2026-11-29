@@ -10,7 +10,7 @@ data class Settings(
     @PrimaryKey
     val id: Int = 1, // Only one record needed
     val darkThemeValue: Int = DarkThemePreference.FOLLOW_SYSTEM,
-    val isHighContrastMode: Boolean = false,
+    val contrastLevel: Int = DarkThemePreference.CONTRAST_STANDARD,
     val isDynamicColorEnabled: Boolean = true,
     val selectedLanguage: String = "",
     val themeColor: Int = 0,
