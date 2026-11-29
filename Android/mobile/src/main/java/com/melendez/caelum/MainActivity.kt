@@ -137,12 +137,15 @@ class MainActivity : AppCompatActivity() {
             val darkThemePreference = settings?.let {
                 DarkThemePreference(
                     darkThemeValue = it.darkThemeValue,
-                    isHighContrastModeEnabled = it.isHighContrastMode
+                    contrastLevel = it.contrastLevel
                 )
             } ?: DarkThemePreference()
             val isDarkTheme = darkThemePreference.isDarkTheme(isSystemInDarkTheme)
 
-            val screenWidthBackOwner = rememberScreenWidthBackOwner(onExit = { finish() })
+            val screenWidthBackOwner = rememberScreenWidthBackOwner(
+                onExit = { finish() },
+                predictiveBackEnabled = settings?.predictiveBackEnabled ?: true
+            )
 
             // Setting the CompositionLocalProvider to Provide Theme Parameters
             CompositionLocalProvider(
