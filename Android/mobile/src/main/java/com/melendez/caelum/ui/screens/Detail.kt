@@ -61,10 +61,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.melendez.caelum.R
 import com.melendez.caelum.data.entity.ExamScore
 import com.melendez.caelum.data.entity.SubjectStat
+import com.melendez.caelum.ui.components.Haptics.tap
 import com.melendez.caelum.ui.components.ShareOptionsSheet
 import com.melendez.caelum.ui.components.Tip
 import com.melendez.caelum.ui.components.chart.ComboChart
 import com.melendez.caelum.ui.components.chart.ScoreRadarChart
+import com.melendez.caelum.ui.components.rememberEnabledHaptics
 import com.melendez.caelum.ui.navigation.Navigator
 import com.melendez.caelum.ui.viewmodel.ExamViewModel
 import com.melendez.caelum.util.averageDelta
@@ -107,6 +109,7 @@ fun Detail(navigator: Navigator, examId: Long = 0L) {
     val isFavorite by viewModel.isFavorite(examId)
         .collectAsStateWithLifecycle(initialValue = false)
     val behaviorTop = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val haptics = rememberEnabledHaptics()
     var expanded by rememberSaveable { mutableStateOf(true) }
     var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
     var showShareSheet by rememberSaveable { mutableStateOf(false) }
@@ -177,7 +180,12 @@ fun Detail(navigator: Navigator, examId: Long = 0L) {
             CenterAlignedTopAppBar(
                 title = { Text(text = exam?.name ?: stringResource(id = R.string.exam)) },
                 navigationIcon = {
-                    IconButton(onClick = { navigator.goBack() }) {
+                    IconButton(
+                        onClick = {
+                            haptics?.tap()
+                            navigator.goBack()
+                        }
+                    ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = stringResource(id = R.string.back)

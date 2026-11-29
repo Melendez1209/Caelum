@@ -88,4 +88,8 @@ class SettingsRepository(private val settingsDao: SettingsDao) : LlmConfigSource
     suspend fun updateGrade(grade: Int) {
         settingsDao.updateGrade(grade)
     }
+
+    suspend fun updateHapticsEnabled(enabled: Boolean) {
+        settingsDao.updateHapticsEnabled(enabled)
+    }
 }

@@ -53,8 +53,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.melendez.caelum.R
+import com.melendez.caelum.ui.components.Haptics.tap
 import com.melendez.caelum.ui.components.LocalScreenType
 import com.melendez.caelum.ui.components.ShareOptionsSheet
+import com.melendez.caelum.ui.components.rememberEnabledHaptics
 import com.melendez.caelum.ui.navigation.Navigator
 import com.melendez.caelum.ui.navigation.rememberNavigationState
 import com.melendez.caelum.ui.screens.Prophets
@@ -201,7 +203,10 @@ fun MainScreen(navigator: Navigator) {
         startRoute = Screens.Home,
         topLevelRoutes = screens.toSet()
     )
-    val innerNavigator = remember { Navigator(navigationState) }
+    val haptics = rememberEnabledHaptics()
+    val innerNavigator = remember(navigationState, haptics) {
+        Navigator(navigationState) { haptics?.tap() }
+    }
 
     BackHandler(
         enabled = navigator.state.topLevelRoute == com.melendez.caelum.ui.screens.Screens.Main

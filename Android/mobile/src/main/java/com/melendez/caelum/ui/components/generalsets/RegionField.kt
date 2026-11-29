@@ -23,6 +23,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.melendez.caelum.R
+import com.melendez.caelum.ui.components.Haptics.confirm
+import com.melendez.caelum.ui.components.Haptics.reject
+import com.melendez.caelum.ui.components.rememberEnabledHaptics
 import com.melendez.caelum.util.getCityName
 
 @Composable
@@ -32,6 +35,7 @@ fun RegionField(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val haptics = rememberEnabledHaptics()
 
     val locationNoDataMessage = stringResource(R.string.location_no_data)
     val locationFailedMessageFormat = stringResource(R.string.location_failed)
@@ -42,11 +46,14 @@ fun RegionField(
             val cityName = getCityName(context)
 
             if (cityName.isNotEmpty()) {
+                haptics?.confirm()
                 onValueChange(cityName)
             } else {
+                haptics?.reject()
                 Toast.makeText(context, locationNoDataMessage, Toast.LENGTH_SHORT).show()
             }
         } catch (e: Exception) {
+            haptics?.reject()
             Toast.makeText(
                 context,
                 String.format(locationFailedMessageFormat, e.message),
@@ -61,6 +68,7 @@ fun RegionField(
         if (isGranted) {
             getLocation()
         } else {
+            haptics?.reject()
             Toast.makeText(context, locationPermissionDeniedMessage, Toast.LENGTH_SHORT).show()
         }
     }

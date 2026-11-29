@@ -28,5 +28,6 @@ data class Settings(
     val llmBaseUrl: String = "",
     val llmModel: String = "",
     val currentChatSessionId: Long = 0L,
-    val grade: Int = 0
-) 
+    val grade: Int = 0,
+    val hapticsEnabled: Boolean = true
+)

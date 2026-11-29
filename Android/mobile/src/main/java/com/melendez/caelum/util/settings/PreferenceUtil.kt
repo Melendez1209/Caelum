@@ -25,13 +25,6 @@ val paletteStyles = listOf(
     PaletteStyle.Monochrome,
 )
 
-object Identity {
-    const val NONE = 0
-    const val STUDENT = 1
-    const val TEACHER = 2
-    const val PARENT = 3
-}
-
 val subjectKeys = listOf(
     "physics",
     "chemistry",
@@ -57,13 +50,6 @@ val examSubjectKeys = listOf(
     "geography",
     "pe"
 )
-
-fun identityResourceToConstant(resourceId: Int): Int = when (resourceId) {
-    R.string.student -> Identity.STUDENT
-    R.string.teacher -> Identity.TEACHER
-    R.string.parent -> Identity.PARENT
-    else -> Identity.NONE
-}
 
 /**
  * Maps a subject key from either [subjectKeys] or [examSubjectKeys] to its display string. Unknown
@@ -168,6 +154,12 @@ class PreferenceUtil(application: Application) : AndroidViewModel(application) {
     fun updateHistoryViewMode(mode: HistoryViewMode) {
         viewModelScope.launch {
             repository.updateHistoryViewMode(mode.value)
+        }
+    }
+
+    fun setHapticsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.updateHapticsEnabled(enabled)
         }
     }
 }

@@ -16,6 +16,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.melendez.caelum.R
+import com.melendez.caelum.ui.components.Haptics.select
+import com.melendez.caelum.ui.components.rememberEnabledHaptics
 import com.melendez.caelum.util.llm.StudentGrade
 
 /** Dropdown for the school year, shared by onboarding and general settings. */
@@ -27,6 +29,7 @@ fun GradeSelector(
     modifier: Modifier = Modifier
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val haptics = rememberEnabledHaptics()
     val label = if (selected == StudentGrade.NONE) {
         stringResource(R.string.grade_none)
     } else {
@@ -57,6 +60,7 @@ fun GradeSelector(
                         )
                     },
                     onClick = {
+                        haptics?.select()
                         onSelect(grade)
                         expanded = false
                     }

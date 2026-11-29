@@ -78,6 +78,9 @@
     <string name="system_settings">System settings</string>
     <string name="predictive_back">Predictive Back Gesture</string>
     <string name="predictive_back_desc">Enable smoother back gesture experience</string>
+    <string name="haptics_feedback">Haptic Feedback</string>
+    <string name="haptics_feedback_desc">Vibrate lightly on taps, toggles and finished replies</string>
+    <string name="sign_in_unavailable">Sign-in is unavailable because Firebase is not configured</string>
     <string name="email">Email</string>
     <string name="email_hint">Enter your email</string>
     <string name="password_hint">Enter your password</string>

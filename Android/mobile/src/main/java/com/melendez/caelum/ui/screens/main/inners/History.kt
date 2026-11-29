@@ -93,6 +93,8 @@ import com.melendez.caelum.data.entity.ChatSession
 import com.melendez.caelum.data.entity.ExamWithTotal
 import com.melendez.caelum.svg.DynamicColorImageVectors
 import com.melendez.caelum.svg.drawablevectors.download
+import com.melendez.caelum.ui.components.Haptics.longPress
+import com.melendez.caelum.ui.components.rememberEnabledHaptics
 import com.melendez.caelum.ui.navigation.NavigationState
 import com.melendez.caelum.ui.navigation.Navigator
 import com.melendez.caelum.ui.screens.Screens
@@ -162,6 +164,7 @@ fun History(
         }
     }
     val isEditing = checkedIds.isNotEmpty()
+    val haptics = rememberEnabledHaptics()
 
     // Selection must never outlive the rows it was taken from, otherwise the tri-state header and
     // the delete action would act on exams the user can no longer see
@@ -492,6 +495,7 @@ fun History(
                                                                     if (isEditing) {
                                                                         checkedIds.clear()
                                                                     } else {
+                                                                        haptics?.longPress()
                                                                         checkedIds.add(item.exam.id)
                                                                     }
                                                                 }
@@ -552,6 +556,7 @@ fun History(
                                                         if (isEditing) {
                                                             checkedIds.clear()
                                                         } else {
+                                                            haptics?.longPress()
                                                             checkedIds.add(item.exam.id)
                                                         }
                                                     },

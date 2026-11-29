@@ -28,7 +28,7 @@ import androidx.compose.material.icons.rounded.Colorize
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -45,6 +45,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
@@ -79,14 +80,12 @@ import com.melendez.caelum.util.settings.STYLE_TONAL_SPOT
 import com.melendez.caelum.util.settings.paletteStyles
 import com.melendez.caelum.util.settings.toDisplayName
 import io.material.hct.material.hct.Hct
-import java.util.Locale
 
 
 private val ColorList =
-    ((4..10) + (1..3)).map { it * 35.0 }.map { Color(Hct.from(it, 40.0, 40.0).toInt()) }
+    ((4..10) + (1..3).toList()).map { it * 35.0 }.map { Color(Hct.from(it, 40.0, 40.0).toInt()) }
 
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Appearance(navigator: Navigator) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -238,7 +237,7 @@ fun Appearance_Content(modifier: Modifier, navigator: Navigator) {
             PreferenceItem(
                 title = stringResource(R.string.language),
                 icon = Icons.Rounded.Language,
-                description = Locale.getDefault().toDisplayName(),
+                description = LocalConfiguration.current.locales[0].toDisplayName(),
             ) {
                 navigator.navigate(Screens.Language)
             }
@@ -259,6 +258,17 @@ fun Appearance_Content(modifier: Modifier, navigator: Navigator) {
                     }
                 )
             }
+        }
+        item {
+            PreferenceSwitch(
+                title = stringResource(id = R.string.haptics_feedback),
+                description = stringResource(id = R.string.haptics_feedback_desc),
+                icon = Icons.Rounded.Vibration,
+                isChecked = settings.value?.hapticsEnabled ?: true,
+                onClick = {
+                    preferenceUtil.setHapticsEnabled(!(settings.value?.hapticsEnabled ?: true))
+                }
+            )
         }
     }
 }

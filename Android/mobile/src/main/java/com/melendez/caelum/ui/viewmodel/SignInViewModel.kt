@@ -22,7 +22,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
 class SignInViewModel : ViewModel() {
-    private val auth = FirebaseAuth.getInstance()
+    // Null while the project is not wired up to Google services; the sign-in entries then stay
+    // inert and the screen shows an unavailable notice instead of crashing
+    private val auth: FirebaseAuth? =
+        runCatching { FirebaseAuth.getInstance() }.getOrNull()
+
+    val isAvailable: Boolean
+        get() = auth != null
 
     private val _email = MutableStateFlow("")
     val email = _email.asStateFlow()
@@ -58,6 +64,7 @@ class SignInViewModel : ViewModel() {
                     return@launch
                 }
 
+                val auth = this@SignInViewModel.auth ?: return@launch
                 auth.signInWithEmailAndPassword(email.value, password.value).await()
                 _isSuccessful.value = true
             } catch (e: Exception) {
@@ -80,6 +87,7 @@ class SignInViewModel : ViewModel() {
                     return@launch
                 }
 
+                val auth = this@SignInViewModel.auth ?: return@launch
                 auth.createUserWithEmailAndPassword(email.value, password.value).await()
                 _isSuccessful.value = true
             } catch (e: Exception) {
@@ -98,6 +106,7 @@ class SignInViewModel : ViewModel() {
                 _isLoading.value = true
                 _errorMessage.value = null
 
+                val auth = this@SignInViewModel.auth ?: return@launch
                 val account = task.getResult(ApiException::class.java)
                 val idToken = account.idToken
 
@@ -119,6 +128,7 @@ class SignInViewModel : ViewModel() {
     }
 
     fun signInWithGitHub(context: Context) {
+        val auth = this@SignInViewModel.auth ?: return
         val provider = OAuthProvider.newBuilder("github.com")
         provider.addCustomParameter("login", "")
 

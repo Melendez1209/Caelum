@@ -70,4 +70,7 @@ interface SettingsDao {
 
     @Query("UPDATE settings SET grade = :grade WHERE id = 1")
     suspend fun updateGrade(grade: Int)
+
+    @Query("UPDATE settings SET hapticsEnabled = :enabled WHERE id = 1")
+    suspend fun updateHapticsEnabled(enabled: Boolean)
 } 

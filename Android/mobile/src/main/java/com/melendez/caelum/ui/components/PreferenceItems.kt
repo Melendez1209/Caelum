@@ -60,8 +60,10 @@ import androidx.compose.ui.unit.sp
 import com.melendez.caelum.R
 import com.melendez.caelum.colour.LocalTonalPalettes
 import com.melendez.caelum.colour.TonalPalettes.Companion.toTonalPalettes
-import com.melendez.caelum.ui.theme.FixedAccentColors
+import com.melendez.caelum.ui.components.Haptics.select
+import com.melendez.caelum.ui.components.Haptics.toggle
 import com.melendez.caelum.ui.theme.CaelumTheme
+import com.melendez.caelum.ui.theme.FixedAccentColors
 import com.melendez.caelum.ui.theme.applyOpacity
 import com.melendez.caelum.ui.theme.harmonizeWithPrimary
 
@@ -243,7 +245,13 @@ fun PreferenceSingleChoiceItem(
     contentPadding: PaddingValues = PaddingValues(horizontal = 8.dp, vertical = 16.dp),
     onClick: () -> Unit,
 ) {
-    Surface(modifier = Modifier.selectable(selected = selected, onClick = onClick)) {
+    val haptics = rememberEnabledHaptics()
+    val handleClick = {
+        haptics?.select()
+        onClick()
+    }
+
+    Surface(modifier = Modifier.selectable(selected = selected, onClick = handleClick)) {
         Row(
             modifier = modifier
                 .fillMaxWidth()
@@ -265,7 +273,7 @@ fun PreferenceSingleChoiceItem(
             }
             RadioButton(
                 selected = selected,
-                onClick = onClick,
+                onClick = handleClick,
                 modifier = Modifier
                     .padding()
                     .clearAndSetSemantics {},
@@ -371,12 +379,16 @@ fun PreferenceSwitchVariant(
 ) {
 
     val interactionSource = remember { MutableInteractionSource() }
+    val haptics = rememberEnabledHaptics()
     Surface(
         modifier =
             Modifier.toggleable(
                 value = isChecked,
                 enabled = enabled,
-                onValueChange = { onClick() },
+                onValueChange = {
+                    haptics?.toggle(!isChecked)
+                    onClick()
+                },
                 indication = LocalIndication.current,
                 interactionSource = interactionSource,
             )
@@ -428,12 +440,16 @@ fun PreferenceSwitch(
 ) {
 
     val interactionSource = remember { MutableInteractionSource() }
+    val haptics = rememberEnabledHaptics()
     Surface(
         modifier =
             Modifier.toggleable(
                 value = isChecked,
                 enabled = enabled,
-                onValueChange = { onClick() },
+                onValueChange = {
+                    haptics?.toggle(!isChecked)
+                    onClick()
+                },
                 indication = LocalIndication.current,
                 interactionSource = interactionSource,
             )
@@ -485,6 +501,7 @@ fun PreferenceSwitchWithDivider(
     onClick: (() -> Unit) = {},
     onChecked: () -> Unit = {},
 ) {
+    val haptics = rememberEnabledHaptics()
 
     Surface(
         modifier =
@@ -528,7 +545,10 @@ fun PreferenceSwitchWithDivider(
             )
             Switch(
                 checked = isChecked,
-                onCheckedChange = { onChecked() },
+                onCheckedChange = {
+                    haptics?.toggle(!isChecked)
+                    onChecked()
+                },
                 modifier =
                     Modifier
                         .padding(horizontal = 6.dp)
@@ -690,6 +710,7 @@ fun PreferenceSwitchWithContainer(
 ) {
 
     val interactionSource = remember { MutableInteractionSource() }
+    val haptics = rememberEnabledHaptics()
     Row(
         modifier =
             Modifier
@@ -699,7 +720,10 @@ fun PreferenceSwitchWithContainer(
                 .background(MaterialTheme.colorScheme.primaryContainer)
                 .toggleable(
                     value = isChecked,
-                    onValueChange = { onClick() },
+                    onValueChange = {
+                        haptics?.toggle(!isChecked)
+                        onClick()
+                    },
                     interactionSource = interactionSource,
                     indication = LocalIndication.current,
                 )

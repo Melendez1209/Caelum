@@ -52,6 +52,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -60,6 +61,10 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.melendez.caelum.R
+import com.melendez.caelum.ui.components.Haptics.confirm
+import com.melendez.caelum.ui.components.Haptics.reject
+import com.melendez.caelum.ui.components.Haptics.tap
+import com.melendez.caelum.ui.components.rememberEnabledHaptics
 import com.melendez.caelum.ui.navigation.Navigator
 import com.melendez.caelum.ui.viewmodel.prophets.ChatMessageUi
 import com.melendez.caelum.ui.viewmodel.prophets.ChatSessionUi
@@ -85,9 +90,12 @@ fun Prophets(
 
     val snackbarHostState = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
+    val haptics = rememberEnabledHaptics()
 
     LaunchedEffect(uiState.message) {
         uiState.message?.let {
+            // Every message is a failure or degraded hint, so answer failures are felt too
+            haptics?.reject()
             snackbarHostState.showSnackbar(it)
             viewModel.dismissMessage()
         }
@@ -110,6 +118,23 @@ fun Prophets(
             listState.scrollToItem(bottomAnchorIndex())
         }
     }
+    // A light touch once a finished reply has been parsed into its Markdown state, which is the
+    // point the bubble is actually rendered. Failures leave no assistant bubble and stay silent.
+    var awaitingReplyHaptic by remember { mutableStateOf(false) }
+    LaunchedEffect(uiState.isGenerating) {
+        if (uiState.isGenerating) awaitingReplyHaptic = true
+    }
+    LaunchedEffect(uiState.messages, uiState.isGenerating) {
+        if (!uiState.isGenerating && awaitingReplyHaptic) {
+            val last = uiState.messages.lastOrNull()
+            if (last != null && last.role == "assistant" && !last.isStreaming &&
+                last.markdownState != null
+            ) {
+                haptics?.tap()
+                awaitingReplyHaptic = false
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -121,7 +146,10 @@ fun Prophets(
                 },
                 navigationIcon = {
                     if (showBackButton) {
-                        IconButton(onClick = onBack) {
+                        IconButton(onClick = {
+                            haptics?.tap()
+                            onBack()
+                        }) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                                 contentDescription = stringResource(R.string.back)
@@ -194,6 +222,7 @@ fun Prophets(
             ChatInputBar(
                 draft = uiState.draft,
                 isGenerating = uiState.isGenerating,
+                haptics = haptics,
                 onDraftChange = viewModel::onDraftChange,
                 onSend = viewModel::send,
                 onStop = viewModel::stop
@@ -271,6 +300,7 @@ private fun ChatBubble(message: ChatMessageUi) {
 private fun ChatInputBar(
     draft: String,
     isGenerating: Boolean,
+    haptics: HapticFeedback?,
     onDraftChange: (String) -> Unit,
     onSend: () -> Unit,
     onStop: () -> Unit
@@ -292,7 +322,15 @@ private fun ChatInputBar(
         )
         Spacer(modifier = Modifier.width(8.dp))
         FilledIconButton(
-            onClick = { if (isGenerating) onStop() else onSend() },
+            onClick = {
+                if (isGenerating) {
+                    onStop()
+                    haptics?.tap()
+                } else {
+                    onSend()
+                    haptics?.confirm()
+                }
+            },
             modifier = Modifier.size(56.dp),
             enabled = isGenerating || draft.isNotBlank()
         ) {

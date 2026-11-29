@@ -80,6 +80,9 @@
     <!-- 预测性返回手势相关字符串 -->
     <string name="predictive_back">预测性返回手势</string>
     <string name="predictive_back_desc">启用更流畅的返回手势体验</string>
+    <string name="haptics_feedback">触感反馈</string>
+    <string name="haptics_feedback_desc">在点击、切换与回复完成时提供轻微震动</string>
+    <string name="sign_in_unavailable">Firebase 未配置，无法使用登录功能</string>
     <string name="email">邮箱</string>
     <string name="email_hint">请输入您的邮箱</string>
     <string name="password_hint">请输入您的密码</string>
