@@ -3,11 +3,17 @@ package com.melendez.caelum.ui.components
 import android.annotation.SuppressLint
 import android.content.res.Configuration
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -21,6 +27,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.TipsAndUpdates
@@ -28,6 +35,8 @@ import androidx.compose.material.icons.rounded.ToggleOn
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Update
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -39,6 +48,7 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -48,6 +58,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -55,6 +66,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melendez.caelum.R
@@ -282,6 +294,137 @@ fun PreferenceSingleChoiceItem(
     }
 }
 
+/**
+ * A preference row that opens a dropdown menu, mirroring the layout of [PreferenceSwitch]. The
+ * current value is shown on the trailing edge next to a chevron. [options] are the labels in menu
+ * order and [selectedIndex] points at the active one.
+ */
+@Composable
+fun PreferenceDropdown(
+    modifier: Modifier = Modifier,
+    title: String,
+    description: String? = null,
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
+    options: List<String>,
+    selectedIndex: Int,
+    onSelected: (Int) -> Unit,
+) {
+    val haptics = rememberEnabledHaptics()
+    var expanded by remember { mutableStateOf(false) }
+    var menuOffset by remember { mutableStateOf(DpOffset.Zero) }
+    val selectedLabel = options.getOrElse(selectedIndex) { options.firstOrNull().orEmpty() }
+
+    Surface(
+        modifier =
+            modifier.pointerInput(enabled) {
+                detectTapGestures { offset ->
+                    if (enabled) {
+                        haptics?.select()
+                        // Anchor the popup to the finger position, but open it upwards so the
+                        // menu does not spill down past the row.
+                        menuOffset =
+                            DpOffset(
+                                offset.x.toDp(),
+                                offset.y.toDp() - (options.size * 10).dp
+                            )
+                        expanded = true
+                    }
+                }
+            }
+    ) {
+        Box {
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal.dp, vertical.dp)
+                        .padding(start = if (icon == null) 12.dp else 0.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                icon?.let {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .padding(start = 8.dp, end = 16.dp)
+                            .size(24.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.applyOpacity(enabled),
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    PreferenceItemTitle(
+                        text = title,
+                        enabled = enabled
+                    )
+                    if (!description.isNullOrEmpty())
+                        PreferenceItemDescription(text = description, enabled = enabled)
+                }
+                Text(
+                    text = selectedLabel,
+                    maxLines = 1,
+                    style = PreferenceTitle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.applyOpacity(enabled),
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Icon(
+                    imageVector = Icons.Rounded.ArrowDropDown,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .padding(start = 4.dp, end = 6.dp)
+                        .size(24.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.applyOpacity(enabled),
+                )
+            }
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+                offset = menuOffset,
+            ) {
+                options.forEachIndexed { index, label ->
+                    DropdownMenuItem(
+                        text = { Text(text = label) },
+                        onClick = {
+                            // Keep the menu open so the user can keep switching options.
+                            if (index != selectedIndex) onSelected(index)
+                        },
+                        leadingIcon = {
+                            AnimatedVisibility(
+                                visible = index == selectedIndex,
+                                enter = slideInHorizontally(initialOffsetX = { -it }) + fadeIn(),
+                                exit = slideOutHorizontally(targetOffsetX = { -it }) + fadeOut(),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+@Preview
+fun PreferenceDropdownPreview() {
+    var selectedIndex by remember { mutableIntStateOf(0) }
+    CaelumTheme {
+        Surface {
+            PreferenceDropdown(
+                title = "PreferenceDropdown",
+                description = "Supporting text",
+                icon = Icons.Rounded.ToggleOn,
+                options = listOf("Option A", "Option B", "Option C"),
+                selectedIndex = selectedIndex,
+            ) { selectedIndex = it }
+        }
+    }
+}
+
 @Composable
 internal fun PreferenceItemTitle(
     modifier: Modifier = Modifier,
@@ -436,6 +579,7 @@ fun PreferenceSwitch(
     enabled: Boolean = true,
     isChecked: Boolean = true,
     thumbContent: (@Composable () -> Unit)? = rememberThumbContent(isChecked = isChecked),
+    hapticFeedback: Boolean = true,
     onClick: (() -> Unit) = {},
 ) {
 
@@ -447,7 +591,7 @@ fun PreferenceSwitch(
                 value = isChecked,
                 enabled = enabled,
                 onValueChange = {
-                    haptics?.toggle(!isChecked)
+                    if (hapticFeedback) haptics?.toggle(!isChecked)
                     onClick()
                 },
                 indication = LocalIndication.current,
