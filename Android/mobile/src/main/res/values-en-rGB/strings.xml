@@ -126,6 +126,7 @@
     <string name="expanded">Expanded</string>
     <string name="collapsed">Collapsed</string>
     <string name="identity">Identity</string>
+    <string name="user_type">User type</string>
     <string name="region">Region</string>
     <string name="subjects">Subjects</string>
     <string name="clear_cache">Clear cache</string>
