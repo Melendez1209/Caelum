@@ -276,15 +276,31 @@ fun Appearance_Content(modifier: Modifier, navigator: Navigator) {
             }
         }
         item {
+            val hapticsEnabled = settings.value?.hapticsEnabled ?: true
+            val hapticFeedback = LocalHapticFeedback.current
             PreferenceSwitch(
                 title = stringResource(id = R.string.haptics_feedback),
                 description = stringResource(id = R.string.haptics_feedback_desc),
                 icon = Icons.Rounded.Vibration,
-                isChecked = settings.value?.hapticsEnabled ?: true,
+                isChecked = hapticsEnabled,
+                hapticFeedback = false,
                 onClick = {
-                    preferenceUtil.setHapticsEnabled(!(settings.value?.hapticsEnabled ?: true))
+                    val enabling = !hapticsEnabled
+                    if (enabling) {
+                        hapticFeedback.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                    }
+                    preferenceUtil.setHapticsEnabled(enabling)
                 }
             )
+        }
+        item {
+            PreferenceItem(
+                title = stringResource(R.string.language),
+                icon = Icons.Rounded.Language,
+                description = LocalConfiguration.current.locales[0].toDisplayName(),
+            ) {
+                navigator.navigate(Screens.Language)
+            }
         }
     }
 }
