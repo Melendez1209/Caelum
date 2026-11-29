@@ -21,8 +21,8 @@ interface SettingsDao {
     @Query("UPDATE settings SET darkThemeValue = :darkThemeValue WHERE id = 1")
     suspend fun updateDarkMode(darkThemeValue: Int)
 
-    @Query("UPDATE settings SET isHighContrastMode = :isHighContrast WHERE id = 1")
-    suspend fun updateHighContrastMode(isHighContrast: Boolean)
+    @Query("UPDATE settings SET contrastLevel = :level WHERE id = 1")
+    suspend fun updateContrastLevel(level: Int)
 
     @Query("UPDATE settings SET isDynamicColorEnabled = :isDynamicColor WHERE id = 1")
     suspend fun updateDynamicColor(isDynamicColor: Boolean)
@@ -70,4 +70,7 @@ interface SettingsDao {
 
     @Query("UPDATE settings SET grade = :grade WHERE id = 1")
     suspend fun updateGrade(grade: Int)
+
+    @Query("UPDATE settings SET hapticsEnabled = :enabled WHERE id = 1")
+    suspend fun updateHapticsEnabled(enabled: Boolean)
 } 

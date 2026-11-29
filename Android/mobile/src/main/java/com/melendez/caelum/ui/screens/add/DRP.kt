@@ -28,6 +28,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.melendez.caelum.R
+import com.melendez.caelum.ui.components.Haptics.tap
+import com.melendez.caelum.ui.components.rememberEnabledHaptics
 import com.melendez.caelum.ui.navigation.Navigator
 import com.melendez.caelum.ui.screens.Screens
 
@@ -44,6 +46,7 @@ fun DRP(
         initialSelectedStartDateMillis = startDate.takeIf { it > 0L },
         initialSelectedEndDateMillis = endDate.takeIf { it > 0L }
     )
+    val haptics = rememberEnabledHaptics()
 
     var showingDialog by remember { mutableStateOf(false) }
 
@@ -95,8 +98,12 @@ fun DRP(
                 title = { Text(text = stringResource(R.string.exam_dates)) },
                 navigationIcon = {
                     IconButton(onClick = {
-                        if (state.selectedStartDateMillis != null) showingDialog = true
-                        else navigator.goBack()
+                        if (state.selectedStartDateMillis != null) {
+                            showingDialog = true
+                        } else {
+                            haptics?.tap()
+                            navigator.goBack()
+                        }
                     }) {
                         Icon(
                             imageVector = if (state.selectedStartDateMillis != null) Icons.Rounded.Close else Icons.AutoMirrored.Rounded.ArrowBack,

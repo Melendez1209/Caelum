@@ -18,6 +18,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.runtime.serialization.NavKeySerializer
 import androidx.savedstate.compose.serialization.serializers.MutableStateSerializer
+import androidx.savedstate.compose.serialization.serializers.SnapshotStateListSerializer
 
 /**
  * Create a navigation state that persists config changes and process death.
@@ -37,7 +38,11 @@ fun rememberNavigationState(
 
     val backStacks = topLevelRoutes.associateWith { key -> rememberNavBackStack(key) }
 
-    val routeHistory = remember { mutableStateListOf<NavKey>() }
+    // The history of top level routes is what backs the system back gesture between settings
+    // screens, so it has to survive configuration changes just like the back stacks do
+    val routeHistory = rememberSerializable(
+        serializer = SnapshotStateListSerializer(NavKeySerializer())
+    ) { mutableStateListOf<NavKey>() }
 
     return remember(startRoute, topLevelRoutes) {
         NavigationState(

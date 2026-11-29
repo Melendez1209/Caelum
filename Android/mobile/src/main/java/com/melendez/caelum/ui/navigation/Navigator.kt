@@ -5,7 +5,10 @@ import androidx.navigation3.runtime.NavKey
 /**
  * Handles navigation events (forward and back) by updating the navigation state.
  */
-class Navigator(val state: NavigationState) {
+class Navigator(
+    val state: NavigationState,
+    private val onNavigate: (() -> Unit)? = null
+) {
 
     fun navigate(route: NavKey) {
         if (route in state.backStacks.keys) {
@@ -16,6 +19,7 @@ class Navigator(val state: NavigationState) {
         } else {
             state.backStacks[state.topLevelRoute]?.add(route)
         }
+        onNavigate?.invoke()
     }
 
     fun goBack() {

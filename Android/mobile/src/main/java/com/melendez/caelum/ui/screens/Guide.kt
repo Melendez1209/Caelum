@@ -15,13 +15,21 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,10 +47,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.melendez.caelum.R
-import com.melendez.caelum.ui.components.generalsets.GradeSelector
-import com.melendez.caelum.ui.components.generalsets.IdentitySelector
+import com.melendez.caelum.ui.components.Haptics.select
 import com.melendez.caelum.ui.components.generalsets.RegionField
 import com.melendez.caelum.ui.components.generalsets.SubjectSelector
+import com.melendez.caelum.ui.components.rememberEnabledHaptics
 import com.melendez.caelum.ui.navigation.Navigator
 import com.melendez.caelum.util.llm.StudentGrade
 import com.melendez.caelum.util.settings.Identity
@@ -236,10 +244,34 @@ fun IdentitySelection(
                 modifier = Modifier.padding(bottom = 16.dp)
             )
 
-            IdentitySelector(
-                selected = selected,
-                onSelect = onIdentitySelected
+            val identityOptions = listOf(
+                Identity.STUDENT to R.string.student,
+                Identity.TEACHER to R.string.teacher,
+                Identity.PARENT to R.string.parent,
             )
+            identityOptions.forEach { (constant, textRes) ->
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .selectable(
+                                selected = selected == constant,
+                                onClick = { onIdentitySelected(constant) },
+                            )
+                            .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(
+                        selected = selected == constant,
+                        onClick = { onIdentitySelected(constant) },
+                    )
+                    Text(
+                        text = stringResource(textRes),
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
+                }
+            }
         }
     }
 }
@@ -314,6 +346,7 @@ fun SubjectSelection(selectedSubjects: androidx.compose.runtime.MutableState<Set
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GradeSelection(
     selected: Int,
@@ -338,7 +371,53 @@ fun GradeSelection(
                 modifier = Modifier.padding(bottom = 16.dp)
             )
 
-            GradeSelector(selected = selected, onSelect = onGradeSelected)
+            var expanded by remember { mutableStateOf(false) }
+            val haptics = rememberEnabledHaptics()
+            val label =
+                if (selected == StudentGrade.NONE) {
+                    stringResource(R.string.grade_none)
+                } else {
+                    stringResource(StudentGrade.label(selected))
+                }
+
+            ExposedDropdownMenuBox(
+                expanded = expanded,
+                onExpandedChange = { expanded = it },
+            ) {
+                OutlinedTextField(
+                    value = label,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text(text = stringResource(R.string.grade)) },
+                    trailingIcon = {
+                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+                    },
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .menuAnchor(
+                                ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                enabled = true,
+                            )
+                )
+                ExposedDropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false },
+                ) {
+                    StudentGrade.ALL.forEach { grade ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(text = stringResource(StudentGrade.label(grade)))
+                            },
+                            onClick = {
+                                haptics?.select()
+                                onGradeSelected(grade)
+                                expanded = false
+                            },
+                        )
+                    }
+                }
+            }
         }
     }
 }

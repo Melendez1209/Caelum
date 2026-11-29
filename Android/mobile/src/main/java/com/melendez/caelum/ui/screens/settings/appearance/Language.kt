@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,8 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForwardIos
-import androidx.compose.material.icons.outlined.Translate
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -33,19 +32,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.os.LocaleListCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.melendez.caelum.R
 import com.melendez.caelum.ui.components.LocalScreenType
 import com.melendez.caelum.ui.components.PreferenceSingleChoiceItem
 import com.melendez.caelum.ui.components.PreferenceSubtitle
-import com.melendez.caelum.ui.components.PreferencesHintCard
 import com.melendez.caelum.ui.components.SharedTopBar
 import com.melendez.caelum.ui.navigation.Navigator
 import com.melendez.caelum.ui.screens.Screens
@@ -54,15 +52,14 @@ import com.melendez.caelum.util.settings.PreferenceUtil
 import com.melendez.caelum.util.settings.toDisplayName
 import java.util.Locale
 
-const val WEBLATE = "https://weblate.org/zh-hans/"
-
 @SuppressLint("QueryPermissionsNeeded")
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Language(navigator: Navigator) {
 
     val context = LocalContext.current
     val preferenceUtil: PreferenceUtil = viewModel()
+    val settings by preferenceUtil.settings.collectAsStateWithLifecycle(initialValue = null)
+    val selectedLanguage = settings?.selectedLanguage.orEmpty()
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val screenType = LocalScreenType.current
@@ -91,7 +88,10 @@ fun Language(navigator: Navigator) {
             Intent()
         }
 
-    val selectedLocale by remember { mutableStateOf(Locale.getDefault()) }
+    val selectedLocale =
+        remember(selectedLanguage) {
+            selectedLanguage.ifEmpty { null }?.let { Locale.forLanguageTag(it) }
+        }
     val suggestedLocales =
         remember(preferredLocales) {
             val localeSet = mutableSetOf<Locale>()
@@ -113,13 +113,9 @@ fun Language(navigator: Navigator) {
         }
     val otherLocales = supportedLocales - suggestedLocales
     val isSystemLocaleSettingsAvailable =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            context.packageManager
-                .queryIntentActivities(intent, PackageManager.MATCH_ALL)
-                .isNotEmpty()
-        } else {
-            false
-        }
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && context.packageManager
+            .queryIntentActivities(intent, PackageManager.MATCH_ALL)
+            .isNotEmpty()
 
     Column {
         SharedTopBar(
@@ -140,11 +136,15 @@ fun Language(navigator: Navigator) {
             },
             selectedLocale = selectedLocale,
             onLanguageSelected = { locale ->
-                if (locale == null) {
-                    preferenceUtil.updateLanguage("")
-                } else {
-                    preferenceUtil.updateLanguage(locale.toLanguageTag())
-                }
+                val languageTag = locale?.toLanguageTag().orEmpty()
+                preferenceUtil.updateLanguage(languageTag)
+                AppCompatDelegate.setApplicationLocales(
+                    if (locale == null) {
+                        LocaleListCompat.getEmptyLocaleList()
+                    } else {
+                        LocaleListCompat.forLanguageTags(languageTag)
+                    }
+                )
             }
         )
     }
@@ -158,38 +158,22 @@ fun Language_Content(
     otherLocales: Set<Locale>,
     isSystemLocaleSettingsAvailable: Boolean = false,
     onNavigateToSystemLocaleSettings: () -> Unit,
-    selectedLocale: Locale,
+    selectedLocale: Locale?,
     onLanguageSelected: (Locale?) -> Unit = {}
 ) {
-
-    val uriHandler = LocalUriHandler.current
 
     Surface(modifier = Modifier.fillMaxSize()) {
         LazyColumn(modifier = modifier) {
             item {
-                PreferencesHintCard(
-                    title = stringResource(R.string.translate),
-                    description = stringResource(R.string.translate_desc),
-                    icon = Icons.Outlined.Translate,
-                ) {
-                    uriHandler.openUri(WEBLATE)
-                }
+                PreferenceSingleChoiceItem(
+                    text = stringResource(id = R.string.follow_system),
+                    selected = selectedLocale == null,
+                ) { onLanguageSelected(null) }
             }
 
             if (suggestedLocales.isNotEmpty()) {
 
                 item { PreferenceSubtitle(text = stringResource(id = R.string.suggested)) }
-
-                if (!suggestedLocales.contains(Locale.getDefault())) {
-                    item {
-                        PreferenceSingleChoiceItem(
-                            text = stringResource(id = R.string.follow_system),
-                            selected = !suggestedLocales.contains(selectedLocale),
-                        ) {
-                            onLanguageSelected(null)
-                        }
-                    }
-                }
 
                 for (locale in suggestedLocales) {
                     item {

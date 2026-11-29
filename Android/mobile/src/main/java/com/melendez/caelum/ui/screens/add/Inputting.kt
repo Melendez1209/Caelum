@@ -56,28 +56,31 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.melendez.caelum.R
 import com.melendez.caelum.data.entity.Exam
+import com.melendez.caelum.ui.components.Haptics.confirm
+import com.melendez.caelum.ui.components.Haptics.tap
 import com.melendez.caelum.ui.components.LocalScreenType
+import com.melendez.caelum.ui.components.rememberEnabledHaptics
 import com.melendez.caelum.ui.navigation.Navigator
 import com.melendez.caelum.ui.screens.Screens
 import com.melendez.caelum.ui.viewmodel.ExamViewModel
 import com.melendez.caelum.util.COMPULSORY_SUBJECT_COUNT
 import com.melendez.caelum.util.DEFAULT_FULL_MARK
-import com.melendez.caelum.util.settings.PreferenceUtil
 import com.melendez.caelum.util.ScoreInput
 import com.melendez.caelum.util.ScoreValidation
 import com.melendez.caelum.util.ScreenType
 import com.melendez.caelum.util.buildExamScores
 import com.melendez.caelum.util.defaultExamName
 import com.melendez.caelum.util.defaultScoreInputs
-import com.melendez.caelum.util.settings.examSubjectKeys
 import com.melendez.caelum.util.formatScoreInput
 import com.melendez.caelum.util.parseScoreOrNull
 import com.melendez.caelum.util.processScoreInput
+import com.melendez.caelum.util.settings.PreferenceUtil
+import com.melendez.caelum.util.settings.examSubjectKeys
+import com.melendez.caelum.util.settings.subjectKeyToStringResource
+import com.melendez.caelum.util.settings.toSubjectKeySet
 import com.melendez.caelum.util.sliderSteps
 import com.melendez.caelum.util.sliderValue
 import com.melendez.caelum.util.snappedScore
-import com.melendez.caelum.util.settings.subjectKeyToStringResource
-import com.melendez.caelum.util.settings.toSubjectKeySet
 import com.melendez.caelum.util.validateScoreInputs
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
@@ -168,6 +171,8 @@ fun Inputting(
         scoreInputs = defaultScoreInputs(stored.selectedSubjects.toSubjectKeySet())
     }
 
+    val haptics = rememberEnabledHaptics()
+
     fun save() {
         val result = validateScoreInputs(scoreInputs)
         if (result != ScoreValidation.VALID) {
@@ -175,6 +180,7 @@ fun Inputting(
             return
         }
         validation = ScoreValidation.VALID
+        haptics?.confirm()
         isSaving = true
         coroutineScope.launch {
             val exam = Exam(
@@ -305,7 +311,13 @@ private fun ExamNameButton(examName: String, onShowingChange: (Boolean) -> Unit)
 
 @Composable
 private fun BackButton(navigator: Navigator) {
-    IconButton(onClick = { navigator.goBack() }) {
+    val haptics = rememberEnabledHaptics()
+    IconButton(
+        onClick = {
+            haptics?.tap()
+            navigator.goBack()
+        }
+    ) {
         Icon(
             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
             contentDescription = stringResource(R.string.back)

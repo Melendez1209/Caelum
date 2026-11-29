@@ -16,14 +16,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.melendez.caelum.R
 import com.melendez.caelum.ui.components.LocalScreenType
+import com.melendez.caelum.ui.components.PreferenceDropdown
 import com.melendez.caelum.ui.components.PreferenceSubtitle
 import com.melendez.caelum.ui.components.SharedTopBar
-import com.melendez.caelum.ui.components.generalsets.GradeSelector
-import com.melendez.caelum.ui.components.generalsets.IdentitySelector
 import com.melendez.caelum.ui.components.generalsets.RegionField
 import com.melendez.caelum.ui.components.generalsets.SubjectSelector
 import com.melendez.caelum.ui.navigation.Navigator
 import com.melendez.caelum.ui.screens.Screens
+import com.melendez.caelum.util.llm.StudentGrade
 import com.melendez.caelum.util.settings.Identity
 import com.melendez.caelum.util.settings.PreferenceUtil
 import com.melendez.caelum.util.settings.toSubjectKeySet
@@ -56,20 +56,32 @@ fun General_Content(modifier: Modifier) {
     val selectedSubjects = (settings?.selectedSubjects ?: "").toSubjectKeySet()
 
     LazyColumn(modifier = modifier) {
-        item { PreferenceSubtitle(text = stringResource(R.string.identity)) }
+        item { PreferenceSubtitle(text = stringResource(R.string.user_type)) }
         item {
-            IdentitySelector(
-                selected = identity,
-                onSelect = { preferenceUtil.updateIdentity(it) }
+            PreferenceDropdown(
+                title = stringResource(R.string.identity),
+                modifier = Modifier.padding(horizontal = 16.dp),
+                options = listOf(
+                    stringResource(R.string.student),
+                    stringResource(R.string.teacher),
+                    stringResource(R.string.parent),
+                ),
+                selectedIndex = identity - Identity.STUDENT,
+                onSelected = { index ->
+                    preferenceUtil.updateIdentity(Identity.STUDENT + index)
+                },
             )
         }
 
-        item { PreferenceSubtitle(text = stringResource(R.string.grade)) }
         item {
-            GradeSelector(
-                selected = grade,
-                onSelect = { preferenceUtil.updateGrade(it) },
-                modifier = Modifier.padding(horizontal = 16.dp)
+            PreferenceDropdown(
+                title = stringResource(R.string.grade),
+                modifier = Modifier.padding(horizontal = 16.dp),
+                options = StudentGrade.ALL.map { stringResource(StudentGrade.label(it)) },
+                selectedIndex = StudentGrade.ALL.indexOf(grade),
+                onSelected = { index ->
+                    preferenceUtil.updateGrade(StudentGrade.ALL[index])
+                },
             )
         }
 

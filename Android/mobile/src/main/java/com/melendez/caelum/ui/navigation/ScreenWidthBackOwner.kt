@@ -3,6 +3,7 @@ package com.melendez.caelum.ui.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalResources
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.NavigationEvent
@@ -19,9 +20,13 @@ import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
  * screen width.
  */
 @Composable
-internal fun rememberScreenWidthBackOwner(onExit: () -> Unit): NavigationEventDispatcherOwner {
+internal fun rememberScreenWidthBackOwner(
+    onExit: () -> Unit,
+    predictiveBackEnabled: Boolean = true
+): NavigationEventDispatcherOwner {
     val resources = LocalResources.current
     val parentOwner = LocalNavigationEventDispatcherOwner.current
+    val predictiveBackEnabledState = rememberUpdatedState(predictiveBackEnabled)
     val dispatcher =
         remember(onExit) {
             NavigationEventDispatcher { onExit() }
@@ -62,7 +67,14 @@ internal fun rememberScreenWidthBackOwner(onExit: () -> Unit): NavigationEventDi
                         } else {
                             event.touchX - startX
                         }
-                    input.backProgressed(rewritten(event, (travelled / widthPx).coerceIn(0f, 1f)))
+                    // With predictive back disabled the gesture must not drive the preview, so the
+                    // progress is pinned to zero and NavDisplay stays on the current scene until the
+                    // gesture completes.
+                    val progress =
+                        if (predictiveBackEnabledState.value) (travelled / widthPx).coerceIn(0f, 1f)
+                        else 0f
+
+                    input.backProgressed(rewritten(event, progress))
                 }
 
                 override fun onBackCompleted() {

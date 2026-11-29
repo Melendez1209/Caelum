@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.melendez.caelum.R
+import com.melendez.caelum.ui.components.Haptics.tap
 import com.melendez.caelum.ui.navigation.Navigator
 import com.melendez.caelum.util.ScreenType
 
@@ -27,7 +28,11 @@ fun SharedTopBar(
     scrollBehavior: TopAppBarScrollBehavior? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
-    val onBackPressed: () -> Unit = { navController.goBack() }
+    val haptics = rememberEnabledHaptics()
+    val onBackPressed: () -> Unit = {
+        navController.goBack()
+        haptics?.tap()
+    }
 
     if (screenType == ScreenType.Medium) {
         MediumFlexibleTopAppBar(

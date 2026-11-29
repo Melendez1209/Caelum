@@ -1,9 +1,8 @@
 plugins {
     id("com.android.application")
-    id("com.google.gms.google-services")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
-    id("org.jetbrains.kotlin.plugin.serialization") version "2.4.0"
+    id("org.jetbrains.kotlin.plugin.serialization") version "2.5.0-RC2"
 }
 android {
     namespace = "com.melendez.caelum"
@@ -12,7 +11,7 @@ android {
     defaultConfig {
         applicationId = "com.melendez.caelum"
         minSdk = 29
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 1
         versionName = "1.0.14"
 
@@ -78,6 +77,7 @@ dependencies {
 
     implementation(libs.activity.ktx)
     implementation(libs.activity.compose)
+    implementation(libs.appcompat)
 
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.runtime.ktx)
@@ -117,4 +117,16 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.mockito.core)
+}
+
+// Firebase is not wired up yet: the Google services plugin is only applied when a
+// google-services.json matching this application id is present, so a clean checkout builds without
+// one. Keep the literal in step with the applicationId in defaultConfig.
+val googleServicesFile = file("google-services.json")
+val configuredPackage = Regex("\"package_name\"\\s*:\\s*\"([^\"]+)\"")
+    .find(googleServicesFile.takeIf { it.isFile }?.readText() ?: "")
+    ?.groupValues
+    ?.get(1)
+if (configuredPackage == "com.melendez.caelum") {
+    apply(plugin = "com.google.gms.google-services")
 }

@@ -25,8 +25,8 @@ class SettingsRepository(private val settingsDao: SettingsDao) : LlmConfigSource
         settingsDao.updateDarkMode(isDarkMode)
     }
 
-    suspend fun updateHighContrastMode(isHighContrast: Boolean) {
-        settingsDao.updateHighContrastMode(isHighContrast)
+    suspend fun updateContrastLevel(level: Int) {
+        settingsDao.updateContrastLevel(level)
     }
 
     suspend fun updateDynamicColor(isDynamicColor: Boolean) {
@@ -87,5 +87,9 @@ class SettingsRepository(private val settingsDao: SettingsDao) : LlmConfigSource
 
     suspend fun updateGrade(grade: Int) {
         settingsDao.updateGrade(grade)
+    }
+
+    suspend fun updateHapticsEnabled(enabled: Boolean) {
+        settingsDao.updateHapticsEnabled(enabled)
     }
 }

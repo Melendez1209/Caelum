@@ -10,7 +10,7 @@ data class Settings(
     @PrimaryKey
     val id: Int = 1, // Only one record needed
     val darkThemeValue: Int = DarkThemePreference.FOLLOW_SYSTEM,
-    val isHighContrastMode: Boolean = false,
+    val contrastLevel: Int = DarkThemePreference.CONTRAST_STANDARD,
     val isDynamicColorEnabled: Boolean = true,
     val selectedLanguage: String = "",
     val themeColor: Int = 0,
@@ -28,5 +28,6 @@ data class Settings(
     val llmBaseUrl: String = "",
     val llmModel: String = "",
     val currentChatSessionId: Long = 0L,
-    val grade: Int = 0
-) 
+    val grade: Int = 0,
+    val hapticsEnabled: Boolean = true
+)
