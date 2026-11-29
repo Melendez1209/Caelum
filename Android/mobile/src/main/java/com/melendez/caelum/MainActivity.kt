@@ -5,10 +5,10 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
@@ -72,7 +72,7 @@ import com.melendez.caelum.util.settings.DarkThemePreference
 import com.melendez.caelum.util.settings.PreferenceUtil
 
 @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
     private val TAG = "Melendez"
 
     private val requestPermissionLauncher = registerForActivityResult(

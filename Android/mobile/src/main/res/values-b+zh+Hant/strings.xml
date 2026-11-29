@@ -71,9 +71,11 @@
     <string name="language">介面語言</string>
     <string name="look_and_feel"><![CDATA[介面與外觀]]></string>
     <string name="additional_settings">其他設定</string>
-    <string name="high_contrast">高對比深色主題</string>
-    <string name="translate">翻譯</string>
-    <string name="translate_desc">在 Hosted Weblate 上協助翻譯此應用程式</string>
+    <string name="contrast">對比</string>
+    <string name="contrast_desc">文字與背景之間的對比</string>
+    <string name="contrast_standard">標準對比</string>
+    <string name="contrast_medium">中等對比</string>
+    <string name="contrast_high">高對比</string>
     <string name="suggested">建議</string>
     <string name="all_languages">所有語言</string>
     <string name="system_settings">系統設定</string>
@@ -118,6 +120,7 @@
     <string name="expanded">Expanded</string>
     <string name="collapsed">Collapsed</string>
     <string name="identity">身份</string>
+    <string name="user_type">用戶類型</string>
     <string name="region">地區</string>
     <string name="subjects">學科</string>
     <string name="student">學生</string>

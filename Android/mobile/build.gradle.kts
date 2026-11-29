@@ -77,6 +77,7 @@ dependencies {
 
     implementation(libs.activity.ktx)
     implementation(libs.activity.compose)
+    implementation(libs.appcompat)
 
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.runtime.ktx)
