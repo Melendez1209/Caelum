@@ -1,5 +1,7 @@
 package com.melendez.caelum.ui.screens
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,12 +44,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.melendez.caelum.R
 import com.melendez.caelum.ui.components.Haptics.select
+import com.melendez.caelum.ui.components.Haptics.tap
 import com.melendez.caelum.ui.components.generalsets.RegionField
 import com.melendez.caelum.ui.components.generalsets.SubjectSelector
 import com.melendez.caelum.ui.components.rememberEnabledHaptics
@@ -67,6 +69,7 @@ fun Guide(navigator: Navigator) {
 
     val pagerState = rememberPagerState { 4 }
     val coroutineScope = rememberCoroutineScope()
+    val haptics = rememberEnabledHaptics()
 
     Column(
         modifier = Modifier
@@ -78,8 +81,7 @@ fun Guide(navigator: Navigator) {
 
         Text(
             text = stringResource(R.string.onboarding_welcome),
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.headlineMediumEmphasized,
             textAlign = TextAlign.Center
         )
 
@@ -136,6 +138,7 @@ fun Guide(navigator: Navigator) {
         ) {
             TextButton(
                 onClick = {
+                    haptics?.tap()
                     if (pagerState.currentPage > 0) {
                         coroutineScope.launch {
                             pagerState.animateScrollToPage(pagerState.currentPage - 1)
@@ -163,6 +166,7 @@ fun Guide(navigator: Navigator) {
 
             Button(
                 onClick = {
+                    haptics?.tap()
                     if (pagerState.currentPage < 3) {
                         coroutineScope.launch {
                             pagerState.animateScrollToPage(pagerState.currentPage + 1)
@@ -197,6 +201,8 @@ fun PagerIndicator(
     pageCount: Int,
     modifier: Modifier = Modifier
 ) {
+    val motionScheme = MaterialTheme.motionScheme
+
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -204,16 +210,26 @@ fun PagerIndicator(
         horizontalArrangement = Arrangement.Center
     ) {
         repeat(pageCount) { iteration ->
-            val color = if (currentPage == iteration) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
-            }
+            val isSelected = currentPage == iteration
+            val width by animateDpAsState(
+                targetValue = if (isSelected) 24.dp else 10.dp,
+                animationSpec = motionScheme.defaultSpatialSpec(),
+                label = "Pager indicator width"
+            )
+            val color by animateColorAsState(
+                targetValue = if (isSelected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
+                },
+                animationSpec = motionScheme.defaultEffectsSpec(),
+                label = "Pager indicator colour"
+            )
 
             Box(
                 modifier = Modifier
                     .padding(4.dp)
-                    .size(10.dp)
+                    .size(width = width, height = 10.dp)
                     .background(color = color, shape = CircleShape)
             )
         }

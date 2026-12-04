@@ -83,10 +83,10 @@ private const val horizontal = 8
 private const val vertical = 12
 
 private val PreferenceTitleVariant: TextStyle
-    @Composable get() = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp)
+    @Composable get() = MaterialTheme.typography.titleLargeEmphasized.copy(fontSize = 20.sp)
 
 private val PreferenceTitle
-    @Composable get() = MaterialTheme.typography.titleMedium
+    @Composable get() = MaterialTheme.typography.titleMediumEmphasized
 
 @Composable
 fun PreferenceItem(
@@ -930,7 +930,7 @@ fun CreditItem(
                     Text(
                         text = title,
                         maxLines = 1,
-                        style = typography.titleMedium,
+                        style = typography.titleMediumEmphasized,
                         color = colorScheme.onSurface.applyOpacity(enabled),
                     )
                     license?.let {
@@ -1002,7 +1002,7 @@ fun TemplateItem(
                     Text(
                         text = label,
                         maxLines = 1,
-                        style = typography.titleMedium,
+                        style = typography.titleMediumEmphasized,
                         color = colorScheme.onSurface,
                     )
                     template?.let {
@@ -1110,7 +1110,7 @@ fun SettingItem(title: String, description: String, icon: ImageVector?, onClick:
                 Text(
                     text = title,
                     maxLines = 1,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleLargeEmphasized,
                     color = MaterialTheme.colorScheme.onSurface,
                     overflow = TextOverflow.Ellipsis,
                 )

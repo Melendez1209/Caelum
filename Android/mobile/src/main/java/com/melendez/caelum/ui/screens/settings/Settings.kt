@@ -20,9 +20,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.melendez.caelum.R
+import com.melendez.caelum.ui.components.Haptics.tap
 import com.melendez.caelum.ui.components.LocalScreenType
 import com.melendez.caelum.ui.components.SettingItem
 import com.melendez.caelum.ui.components.SharedTopBar
+import com.melendez.caelum.ui.components.rememberEnabledHaptics
 import com.melendez.caelum.ui.navigation.NavigationState
 import com.melendez.caelum.ui.navigation.Navigator
 import com.melendez.caelum.ui.screens.Screens
@@ -54,6 +56,8 @@ fun Settings(navigator: Navigator) {
 
 @Composable
 private fun SettingsContent(modifier: Modifier, navigator: Navigator) {
+    val haptics = rememberEnabledHaptics()
+
     LazyColumn(modifier = modifier) {
         item {
             SettingItem(
@@ -93,6 +97,7 @@ private fun SettingsContent(modifier: Modifier, navigator: Navigator) {
                 description = stringResource(R.string.clear_cache_desc, formatSize(cacheSize)),
                 icon = Icons.Rounded.Delete,
             ) {
+                haptics?.tap()
                 val freed = clearCache(context)
                 cacheCleared = true
                 Toast.makeText(

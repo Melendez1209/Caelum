@@ -71,7 +71,6 @@ open class OpenAiCompatibleLlmClient(private val http: OkHttpClient = defaultCli
             response.use {
                 if (!isSuccess(it.code)) return@withContext mapHttpError(it.code, it.message)
                 val body = it.body
-                    ?: return@withContext LlmResult.failure(LlmErrorKind.UNKNOWN, "Empty response")
                 val result =
                     if (it.header("Content-Type").orEmpty().contains("text/event-stream", true)) {
                         readEventStream(body.charStream().buffered(), progress)

@@ -31,9 +31,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.melendez.caelum.R
+import com.melendez.caelum.ui.components.Haptics.tap
 import com.melendez.caelum.ui.components.LocalScreenType
 import com.melendez.caelum.ui.components.PreferenceItem
 import com.melendez.caelum.ui.components.SharedTopBar
+import com.melendez.caelum.ui.components.rememberEnabledHaptics
 import com.melendez.caelum.ui.navigation.NavigationState
 import com.melendez.caelum.ui.navigation.Navigator
 import com.melendez.caelum.ui.screens.Screens
@@ -69,6 +71,7 @@ fun About(navigator: Navigator) {
 @Composable
 fun AboutContent(modifier: Modifier = Modifier, navigator: Navigator) {
     val context = LocalContext.current
+    val haptics = rememberEnabledHaptics()
     var showDonateDialog by remember { mutableStateOf(false) }
 
     if (showDonateDialog) {
@@ -84,6 +87,7 @@ fun AboutContent(modifier: Modifier = Modifier, navigator: Navigator) {
                 title = stringResource(R.string.readme),
                 icon = Icons.Rounded.Description
             ) {
+                haptics?.tap()
                 openUrl(AboutUrls.README, context)
             }
         }
@@ -94,6 +98,7 @@ fun AboutContent(modifier: Modifier = Modifier, navigator: Navigator) {
                 description = stringResource(R.string.release_desc),
                 icon = Icons.Rounded.NewReleases
             ) {
+                haptics?.tap()
                 openUrl(AboutUrls.RELEASES, context)
             }
         }
@@ -104,6 +109,7 @@ fun AboutContent(modifier: Modifier = Modifier, navigator: Navigator) {
                 description = stringResource(R.string.github_issue_desc),
                 icon = Icons.AutoMirrored.Outlined.ContactSupport
             ) {
+                haptics?.tap()
                 openUrl(AboutUrls.ISSUES, context)
             }
         }

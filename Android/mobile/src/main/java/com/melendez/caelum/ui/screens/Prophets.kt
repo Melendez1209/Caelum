@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -31,9 +32,11 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -243,6 +246,7 @@ fun Prophets(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ChatBubble(message: ChatMessageUi) {
     val isUser = message.role == "user"
@@ -257,6 +261,24 @@ private fun ChatBubble(message: ChatMessageUi) {
         else -> MaterialTheme.colorScheme.onSurface
     }
 
+    val bubbleShape = when {
+        message.isError -> MaterialTheme.shapes.extraLarge
+        // Mirrored asymmetric corners make the user and assistant bubbles read as a conversation
+        isUser -> RoundedCornerShape(
+            topStart = 20.dp,
+            topEnd = 20.dp,
+            bottomStart = 20.dp,
+            bottomEnd = 6.dp
+        )
+
+        else -> RoundedCornerShape(
+            topStart = 20.dp,
+            topEnd = 20.dp,
+            bottomStart = 6.dp,
+            bottomEnd = 20.dp
+        )
+    }
+
     BoxWithConstraints(
         modifier = Modifier.fillMaxWidth(),
         contentAlignment = if (isUser) Alignment.CenterEnd else Alignment.CenterStart
@@ -264,10 +286,14 @@ private fun ChatBubble(message: ChatMessageUi) {
         Row(
             modifier = Modifier
                 .widthIn(max = maxWidth * 0.88f)
-                .background(containerColor, MaterialTheme.shapes.extraLarge)
+                .background(containerColor, bubbleShape)
                 .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
-            if (!isUser) {
+            if (message.isStreaming && message.content.isBlank()) {
+                // The reply has not started emitting text yet, so the bubble shows the shape-morphing
+                // loading indicator instead of an empty container
+                LoadingIndicator(modifier = Modifier.size(24.dp))
+            } else if (!isUser) {
                 Icon(
                     imageVector = Icons.Rounded.Person,
                     contentDescription = null,
@@ -355,6 +381,8 @@ private fun SessionSheet(
     onRename: (Long, String) -> Unit,
     onDelete: (Long) -> Unit
 ) {
+    val haptics = rememberEnabledHaptics()
+
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Row(
             modifier = Modifier
@@ -364,10 +392,15 @@ private fun SessionSheet(
         ) {
             Text(
                 text = stringResource(R.string.llm_sessions),
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleLargeEmphasized,
                 modifier = Modifier.weight(1f)
             )
-            FilledIconButton(onClick = onNew) {
+            FilledIconButton(
+                onClick = {
+                    haptics?.tap()
+                    onNew()
+                }
+            ) {
                 Icon(
                     imageVector = Icons.Rounded.AddComment,
                     contentDescription = stringResource(R.string.llm_new_session)
@@ -409,11 +442,15 @@ private fun SessionRow(
 ) {
     var editing by remember { mutableStateOf(false) }
     var title by remember(session.title) { mutableStateOf(session.title) }
+    val haptics = rememberEnabledHaptics()
 
     Surface(
-        onClick = onClick,
+        onClick = {
+            haptics?.tap()
+            onClick()
+        },
         color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -423,15 +460,25 @@ private fun SessionRow(
             Text(
                 text = session.title.ifBlank { stringResource(R.string.llm_new_session) },
                 modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyLarge
+                style = MaterialTheme.typography.bodyLargeEmphasized
             )
-            IconButton(onClick = { editing = true }) {
+            IconButton(
+                onClick = {
+                    haptics?.tap()
+                    editing = true
+                }
+            ) {
                 Icon(
                     imageVector = Icons.Rounded.Edit,
                     contentDescription = stringResource(R.string.llm_rename)
                 )
             }
-            IconButton(onClick = onDelete) {
+            IconButton(
+                onClick = {
+                    haptics?.tap()
+                    onDelete()
+                }
+            ) {
                 Icon(
                     imageVector = Icons.Rounded.Delete,
                     contentDescription = stringResource(R.string.llm_delete_session)

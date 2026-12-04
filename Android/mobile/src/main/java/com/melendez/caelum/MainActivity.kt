@@ -26,7 +26,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.scene.DialogSceneStrategy
 import androidx.navigation3.ui.NavDisplay
-import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import com.google.android.gms.tasks.OnCompleteListener
 import com.google.firebase.messaging.FirebaseMessaging
 import com.melendez.caelum.colour.LocalTonalPalettes
@@ -142,7 +141,8 @@ class MainActivity : AppCompatActivity() {
             } ?: DarkThemePreference()
             val isDarkTheme = darkThemePreference.isDarkTheme(isSystemInDarkTheme)
 
-            val screenWidthBackOwner = rememberScreenWidthBackOwner(
+            rememberScreenWidthBackOwner(
+                parentOwner = this@MainActivity,
                 onExit = { finish() },
                 predictiveBackEnabled = settings?.predictiveBackEnabled ?: true
             )
@@ -150,7 +150,6 @@ class MainActivity : AppCompatActivity() {
             // Setting the CompositionLocalProvider to Provide Theme Parameters
             CompositionLocalProvider(
                 LocalActivity provides this,
-                LocalNavigationEventDispatcherOwner provides screenWidthBackOwner,
                 LocalDarkTheme provides darkThemePreference,
                 LocalSeedColor provides (settings?.themeColor ?: DEFAULT_SEED_COLOR),
                 LocalDynamicColorSwitch provides (settings?.isDynamicColorEnabled ?: false),

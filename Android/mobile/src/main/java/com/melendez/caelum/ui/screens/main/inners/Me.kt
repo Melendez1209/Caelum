@@ -44,6 +44,8 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.melendez.caelum.R
+import com.melendez.caelum.ui.components.Haptics.tap
+import com.melendez.caelum.ui.components.rememberEnabledHaptics
 import com.melendez.caelum.ui.navigation.Navigator
 import com.melendez.caelum.ui.screens.Screens
 import com.melendez.caelum.util.UserManager
@@ -119,6 +121,8 @@ fun AccountCard(isLoggedIn: Boolean, navigator: Navigator) {
     val userName by UserManager.userName.collectAsState()
     val userEmail by UserManager.userEmail.collectAsState()
 
+    val haptics = rememberEnabledHaptics()
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -128,6 +132,10 @@ fun AccountCard(isLoggedIn: Boolean, navigator: Navigator) {
                     navigator.navigate(Screens.Signin)
                 }
             },
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        ),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
         var imageUrl: Any? by remember {
@@ -173,7 +181,7 @@ fun AccountCard(isLoggedIn: Boolean, navigator: Navigator) {
                 Text(
                     text = if (isLoggedIn && !userName.isNullOrEmpty()) userName!!
                     else stringResource(R.string.sign_in),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleLargeEmphasized,
                 )
 
                 if (isLoggedIn && !userEmail.isNullOrEmpty()) {
@@ -188,7 +196,12 @@ fun AccountCard(isLoggedIn: Boolean, navigator: Navigator) {
             }
 
             if (isLoggedIn) {
-                IconButton(onClick = { UserManager.signOut() }) {
+                IconButton(
+                    onClick = {
+                        haptics?.tap()
+                        UserManager.signOut()
+                    }
+                ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.Logout,
                         contentDescription = stringResource(R.string.sign_out),

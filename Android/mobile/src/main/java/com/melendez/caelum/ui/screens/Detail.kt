@@ -27,7 +27,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FloatingToolbarDefaults.ScreenOffset
@@ -36,6 +35,7 @@ import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SecondaryScrollableTabRow
@@ -61,7 +61,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.melendez.caelum.R
 import com.melendez.caelum.data.entity.ExamScore
 import com.melendez.caelum.data.entity.SubjectStat
+import com.melendez.caelum.ui.components.Haptics.select
 import com.melendez.caelum.ui.components.Haptics.tap
+import com.melendez.caelum.ui.components.Haptics.toggle
 import com.melendez.caelum.ui.components.ShareOptionsSheet
 import com.melendez.caelum.ui.components.Tip
 import com.melendez.caelum.ui.components.chart.ComboChart
@@ -177,7 +179,7 @@ fun Detail(navigator: Navigator, examId: Long = 0L) {
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            CenterAlignedTopAppBar(
+            MediumFlexibleTopAppBar(
                 title = { Text(text = exam?.name ?: stringResource(id = R.string.exam)) },
                 navigationIcon = {
                     IconButton(
@@ -221,7 +223,10 @@ fun Detail(navigator: Navigator, examId: Long = 0L) {
                 leadingContent = {
                     Tip(null, text = stringResource(R.string.share)) {
                         IconButton(
-                            onClick = { showShareSheet = true }
+                            onClick = {
+                                haptics?.tap()
+                                showShareSheet = true
+                            }
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Share,
@@ -260,6 +265,7 @@ fun Detail(navigator: Navigator, examId: Long = 0L) {
                     Tip(text = stringResource(if (isFavorite) R.string.remove_favourite else R.string.add_favourite)) {
                         IconButton(
                             onClick = {
+                                haptics?.toggle(!isFavorite)
                                 coroutineScope.launch {
                                     viewModel.toggleFavorite(examId)
                                 }
@@ -272,7 +278,12 @@ fun Detail(navigator: Navigator, examId: Long = 0L) {
                         }
                     }
                     Tip(text = stringResource(R.string.delete)) {
-                        IconButton(onClick = { showDeleteDialog = true }) {
+                        IconButton(
+                            onClick = {
+                                haptics?.tap()
+                                showDeleteDialog = true
+                            }
+                        ) {
                             Icon(
                                 imageVector = Icons.Rounded.Delete,
                                 contentDescription = stringResource(R.string.delete)
@@ -306,6 +317,7 @@ fun Detail(navigator: Navigator, examId: Long = 0L) {
                             Tab(
                                 selected = index == pagerState.currentPage,
                                 onClick = {
+                                    if (index != pagerState.currentPage) haptics?.select()
                                     coroutineScope.launch { pagerState.animateScrollToPage(index) }
                                 },
                                 text = { Text(text = title) }
@@ -433,11 +445,11 @@ private fun StatRow(label: String, value: String) {
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.titleMedium
+            style = MaterialTheme.typography.titleMediumEmphasized
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.bodyLarge
+            style = MaterialTheme.typography.bodyLargeEmphasized
         )
     }
 }
@@ -459,7 +471,7 @@ private fun SubjectRow(label: String, score: ExamScore?, stat: SubjectStat?) {
         ) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.titleMedium
+                style = MaterialTheme.typography.titleMediumEmphasized
             )
             Column(
                 horizontalAlignment = Alignment.End,

@@ -5,13 +5,14 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalView
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.NavigationEvent
 import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.NavigationEventHandler
 import androidx.navigationevent.NavigationEventInfo
-import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import androidx.navigationevent.setViewTreeNavigationEventDispatcherOwner
 
 /**
  * Bridges system back events into a private dispatcher whose progress is the finger travel as a
@@ -21,16 +22,30 @@ import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
  */
 @Composable
 internal fun rememberScreenWidthBackOwner(
+    parentOwner: NavigationEventDispatcherOwner,
     onExit: () -> Unit,
     predictiveBackEnabled: Boolean = true
 ): NavigationEventDispatcherOwner {
     val resources = LocalResources.current
-    val parentOwner = LocalNavigationEventDispatcherOwner.current
+    val view = LocalView.current
     val predictiveBackEnabledState = rememberUpdatedState(predictiveBackEnabled)
     val dispatcher =
         remember(onExit) {
             NavigationEventDispatcher { onExit() }
         }
+    val owner = remember(dispatcher) {
+        ScreenWidthBackOwner(dispatcher)
+    }
+
+    // Install the owner on the view tree rather than providing it through a composition local, so
+    // that dialogs opened from this tree keep resolving the owner of their own window, and with it
+    // their own back handling
+    remember(view, owner) {
+        view.setViewTreeNavigationEventDispatcherOwner(owner)
+    }
+    DisposableEffect(view, owner) {
+        onDispose { view.setViewTreeNavigationEventDispatcherOwner(null) }
+    }
 
     DisposableEffect(resources, parentOwner, dispatcher) {
         val input = DirectNavigationEventInput()
@@ -87,7 +102,7 @@ internal fun rememberScreenWidthBackOwner(
             }
 
         // Keep the host default input active by registering the bridge at DEFAULT priority.
-        parentOwner?.navigationEventDispatcher?.addHandler(
+        parentOwner.navigationEventDispatcher.addHandler(
             bridge,
             NavigationEventDispatcher.PRIORITY_DEFAULT
         )
@@ -98,7 +113,7 @@ internal fun rememberScreenWidthBackOwner(
         }
     }
 
-    return remember(dispatcher) { ScreenWidthBackOwner(dispatcher) }
+    return owner
 }
 
 private class ScreenWidthBackOwner(
