@@ -79,7 +79,7 @@ object ExamContextBuilder {
             out.appendLine(strings.get(R.string.llm_exam_recent))
             recent.forEach { exam ->
                 out.appendLine(
-                    "- ${exam.exam.name} (${formatDateRange(exam.exam.startDate, exam.exam.endDate)}): " +
+                    "- \"${exam.exam.name}\" (${formatDateRange(exam.exam.startDate, exam.exam.endDate)}): " +
                         "${format(exam.totalMark)}/${format(exam.totalFullMark)} " +
                         "(${format(percentage(exam.totalMark, exam.totalFullMark))}%), " +
                         "${strings.get(R.string.rank)} ${rankOf(exam.exam.id, exams)}"
@@ -101,7 +101,7 @@ object ExamContextBuilder {
 
         out.appendLine(strings.get(R.string.llm_exam_current))
         out.appendLine(
-            "${strings.get(R.string.exam)}: ${exam.exam.name} " +
+            "${strings.get(R.string.exam)}: \"${exam.exam.name}\" " +
                 "(${formatDateRange(exam.exam.startDate, exam.exam.endDate)})"
         )
 
