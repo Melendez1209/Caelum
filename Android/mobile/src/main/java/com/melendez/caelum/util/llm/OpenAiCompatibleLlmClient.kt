@@ -118,6 +118,46 @@ open class OpenAiCompatibleLlmClient(private val http: OkHttpClient = defaultCli
             maxTokens = 1
         )
 
+    /**
+     * Fetches the model ids a provider exposes. Used after a connection test so the user picks
+     * a model instead of typing its name; providers without this endpoint report a failure and the
+     * caller falls back to manual entry.
+     */
+    open suspend fun listModels(baseUrl: String, apiKey: String): LlmModelsResult =
+        withContext(Dispatchers.IO) {
+            val request = Request.Builder()
+                .url(buildModelsUrl(baseUrl))
+                .header("Authorization", "Bearer $apiKey")
+                .get()
+                .build()
+
+            try {
+                val response = http.newCall(request).execute()
+                response.use {
+                    if (!isSuccess(it.code)) {
+                        return@withContext LlmModelsResult.failure(
+                            httpErrorKind(it.code),
+                            it.message
+                        )
+                    }
+                    val body = it.body.string()
+                    val models = json.decodeFromString<ModelsResponse>(body)
+                        .data
+                        .map { entry -> entry.id }
+                        .filter { id -> id.isNotBlank() }
+                        .distinct()
+                    LlmModelsResult.success(models)
+                }
+            } catch (e: IOException) {
+                LlmModelsResult.failure(LlmErrorKind.NETWORK, e.message ?: "Network error")
+            } catch (e: Exception) {
+                LlmModelsResult.failure(
+                    LlmErrorKind.UNKNOWN,
+                    e.message ?: "Malformed response"
+                )
+            }
+        }
+
     private fun isSuccess(code: Int): Boolean = code in 200..299
 
     private fun readEventStream(reader: BufferedReader, progress: ((String) -> Unit)?): LlmResult {
@@ -168,17 +208,44 @@ open class OpenAiCompatibleLlmClient(private val http: OkHttpClient = defaultCli
         else -> LlmResult.failure(LlmErrorKind.UNKNOWN, "HTTP $code: $message")
     }
 
+    private fun httpErrorKind(code: Int): LlmErrorKind = when (code) {
+        401, 403 -> LlmErrorKind.UNAUTHORIZED
+        404 -> LlmErrorKind.NOT_FOUND
+        429 -> LlmErrorKind.RATE_LIMITED
+        else -> LlmErrorKind.UNKNOWN
+    }
+
     companion object {
         private val JSON_MEDIA = "application/json".toMediaType()
         private val json = Json { ignoreUnknownKeys = true }
 
-        /** Normalise any accepted base URL form to `{base}/v1/chat/completions`. */
+        /** Normalise any accepted base URL form to `{base}/chat/completions`. */
         fun buildChatUrl(baseUrl: String): String {
+            val base = normaliseBase(baseUrl)
+            return if (hasVersionSegment(base)) "$base/chat/completions"
+            else "$base/v1/chat/completions"
+        }
+
+        /** Normalise any accepted base URL form to `{base}/models`. */
+        fun buildModelsUrl(baseUrl: String): String {
+            val base = normaliseBase(baseUrl)
+            return if (hasVersionSegment(base)) "$base/models" else "$base/v1/models"
+        }
+
+        private fun normaliseBase(baseUrl: String): String {
             var url = baseUrl.trim().trimEnd('/')
             if (url.endsWith("/chat/completions")) url = url.removeSuffix("/chat/completions")
-            if (url.endsWith("/v1")) url = url.removeSuffix("/v1")
-            return "$url/v1/chat/completions"
+            if (url.endsWith("/models")) url = url.removeSuffix("/models")
+            return url
         }
+
+        /**
+         * True when the last path segment already carries an API version, e.g. `/v1`, `/v3` or
+         * `/paas/v4`. Providers such as Volcengine Ark and Zhipu use those instead of `/v1`, so
+         * appending another `/v1` would break the endpoint.
+         */
+        private fun hasVersionSegment(baseUrl: String): Boolean =
+            baseUrl.substringAfterLast('/').matches(Regex("v\\d+.*"))
 
         private fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(2, TimeUnit.MINUTES)
@@ -216,3 +283,9 @@ private data class CompletionChoice(val message: ResponseMessage = ResponseMessa
 
 @Serializable
 private data class ResponseMessage(val content: String = "")
+
+@Serializable
+private data class ModelsResponse(val data: List<ModelEntry> = emptyList())
+
+@Serializable
+private data class ModelEntry(val id: String = "")

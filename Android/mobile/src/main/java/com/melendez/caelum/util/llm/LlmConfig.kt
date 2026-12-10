@@ -1,13 +1,18 @@
 package com.melendez.caelum.util.llm
 
-import com.melendez.caelum.data.entity.Settings
+/** The endpoint, model and key of the provider the assistant should use. */
+data class LlmProviderConfig(
+    val baseUrl: String,
+    val model: String,
+    val apiKey: String
+)
 
-/** Supplies the current settings to the assistant service, so it can be faked in tests. */
+/** Supplies the active provider configuration to the assistant service, so it can be faked in tests. */
 interface LlmConfigSource {
-    suspend fun currentSettings(): Settings?
+    suspend fun currentConfig(): LlmProviderConfig?
 }
 
-/** Where the assistant API key is kept, so it can be faked in tests. */
+/** Where the assistant API keys are kept, so it can be faked in tests. */
 interface LlmSecretStore {
     fun read(slot: String): String?
     fun write(slot: String, value: String)

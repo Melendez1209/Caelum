@@ -31,6 +31,14 @@ class LlmClientTest {
             "https://api.openai.com/v1/chat/completions",
             OpenAiCompatibleLlmClient.buildChatUrl("https://api.openai.com/v1/chat/completions")
         )
+        assertEquals(
+            "https://ark.cn-beijing.volces.com/api/v3/chat/completions",
+            OpenAiCompatibleLlmClient.buildChatUrl("https://ark.cn-beijing.volces.com/api/v3")
+        )
+        assertEquals(
+            "https://open.bigmodel.cn/api/paas/v4/chat/completions",
+            OpenAiCompatibleLlmClient.buildChatUrl("https://open.bigmodel.cn/api/paas/v4")
+        )
     }
 
     @Test
@@ -88,6 +96,61 @@ class LlmClientTest {
         client.testConnection("https://api.example.com", "key", "model")
         assertEquals("https://api.example.com", client.capturedBaseUrl)
         assertFalse(client.capturedStream)
+    }
+
+    @Test
+    fun buildModelsUrlAcceptsEveryBaseUrlForm() {
+        assertEquals(
+            "https://api.longcat.chat/openai/v1/models",
+            OpenAiCompatibleLlmClient.buildModelsUrl("https://api.longcat.chat/openai")
+        )
+        assertEquals(
+            "https://api.longcat.chat/openai/v1/models",
+            OpenAiCompatibleLlmClient.buildModelsUrl("https://api.longcat.chat/openai/")
+        )
+        assertEquals(
+            "https://api.openai.com/v1/models",
+            OpenAiCompatibleLlmClient.buildModelsUrl("https://api.openai.com/v1")
+        )
+        assertEquals(
+            "https://api.openai.com/v1/models",
+            OpenAiCompatibleLlmClient.buildModelsUrl("https://api.openai.com/v1/models")
+        )
+        assertEquals(
+            "https://ark.cn-beijing.volces.com/api/v3/models",
+            OpenAiCompatibleLlmClient.buildModelsUrl("https://ark.cn-beijing.volces.com/api/v3")
+        )
+        assertEquals(
+            "https://open.bigmodel.cn/api/paas/v4/models",
+            OpenAiCompatibleLlmClient.buildModelsUrl("https://open.bigmodel.cn/api/paas/v4")
+        )
+    }
+
+    @Test
+    fun listModelsParsesIds() = runBlocking {
+        val json = "{\"data\":[{\"id\":\"gpt-4o\"},{\"id\":\"gpt-4o-mini\"},{\"id\":\"\"}]}"
+        val client = clientReturning(200, json, "application/json")
+
+        val result = client.listModels("https://api.example.com", "key")
+
+        assertTrue(result.isSuccess)
+        assertEquals(listOf("gpt-4o", "gpt-4o-mini"), result.models)
+    }
+
+    @Test
+    fun listModelsMapsHttpErrors() = runBlocking {
+        val cases = mapOf(
+            401 to LlmErrorKind.UNAUTHORIZED,
+            404 to LlmErrorKind.NOT_FOUND,
+            429 to LlmErrorKind.RATE_LIMITED,
+            500 to LlmErrorKind.UNKNOWN
+        )
+        cases.forEach { (code, expected) ->
+            val client = clientReturning(code, "{}", "application/json")
+            val result = client.listModels("https://api.example.com", "key")
+            assertFalse(result.isSuccess)
+            assertEquals(expected, result.errorKind)
+        }
     }
 
     private fun clientReturning(code: Int, body: String, contentType: String): OpenAiCompatibleLlmClient {

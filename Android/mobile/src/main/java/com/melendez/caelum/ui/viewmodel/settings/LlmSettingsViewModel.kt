@@ -4,16 +4,15 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.melendez.caelum.R
-import com.melendez.caelum.data.entity.Settings
 import com.melendez.caelum.util.llm.AssistantGraph
-import com.melendez.caelum.util.llm.LlmProviderOption
-import com.melendez.caelum.util.llm.LlmProviderPresets
-import com.melendez.caelum.util.llm.LlmService
+import com.melendez.caelum.util.llm.LlmErrorKind
+import com.melendez.caelum.util.llm.LlmModelsResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+/** Drives the assistant settings list: the added providers, activation, model choice and removal. */
 class LlmSettingsViewModel(application: Application) : AndroidViewModel(application) {
 
     private val deps = AssistantGraph.get(application)
@@ -22,71 +21,74 @@ class LlmSettingsViewModel(application: Application) : AndroidViewModel(applicat
 
     init {
         viewModelScope.launch {
-            val settings = deps.settingsRepository.currentSettings() ?: Settings()
-            val option = LlmProviderOption.from(settings.llmProviderValue)
-            val preset = LlmProviderPresets.find(option)
-            _uiState.value = LlmSettingsUiState(
-                provider = option,
-                baseUrl = settings.llmBaseUrl.ifBlank { preset?.defaultBaseUrl.orEmpty() },
-                model = settings.llmModel.ifBlank { preset?.defaultModel.orEmpty() },
-                apiKey = deps.secretStore.read(LlmService.API_KEY_SLOT).orEmpty()
-            )
-        }
-    }
-
-    fun onProviderChange(option: LlmProviderOption) {
-        val preset = LlmProviderPresets.find(option)
-        _uiState.value = _uiState.value.copy(
-            provider = option,
-            baseUrl = preset?.defaultBaseUrl.orEmpty(),
-            model = preset?.defaultModel.orEmpty(),
-            resultMessage = null
-        )
-    }
-
-    fun onBaseUrlChange(value: String) {
-        _uiState.value = _uiState.value.copy(baseUrl = value, resultMessage = null)
-    }
-
-    fun onModelChange(value: String) {
-        _uiState.value = _uiState.value.copy(model = value, resultMessage = null)
-    }
-
-    fun onApiKeyChange(value: String) {
-        _uiState.value = _uiState.value.copy(apiKey = value, resultMessage = null)
-    }
-
-    fun save() {
-        viewModelScope.launch {
-            val state = _uiState.value
-            deps.settingsRepository.updateLlmProvider(state.provider.value)
-            deps.settingsRepository.updateLlmBaseUrl(state.baseUrl.trim())
-            deps.settingsRepository.updateLlmModel(state.model.trim())
-            deps.llmService.setApiKey(state.apiKey)
-            _uiState.value = _uiState.value.copy(
-                resultMessage = deps.strings.get(R.string.llm_settings_saved)
-            )
-        }
-    }
-
-    fun testConnection() {
-        viewModelScope.launch {
-            val state = _uiState.value
-            _uiState.value = state.copy(isTesting = true, resultMessage = null)
-            val result = deps.llmService.testConnection(
-                baseUrl = state.baseUrl.trim(),
-                model = state.model.trim(),
-                apiKey = state.apiKey
-            )
-            val message = if (result.isSuccess) {
-                deps.strings.get(R.string.llm_test_success)
-            } else {
-                deps.strings.format(
-                    R.string.llm_test_failure,
-                    result.message.ifBlank { deps.strings.get(R.string.llm_error_unknown) }
+            deps.llmProviderRepository.providers.collect { providers ->
+                val previous = _uiState.value.providers
+                _uiState.value = _uiState.value.copy(
+                    providers = providers.map { provider ->
+                        val old = previous.firstOrNull { it.id == provider.id }
+                        LlmProviderUi(
+                            id = provider.id,
+                            name = provider.name,
+                            model = provider.model,
+                            baseUrl = provider.baseUrl,
+                            models = deps.llmProviderRepository.modelsOf(provider),
+                            modelsLoading = old?.modelsLoading ?: false,
+                            modelsError = old?.modelsError,
+                            isActive = provider.isActive
+                        )
+                    }
                 )
             }
-            _uiState.value = _uiState.value.copy(isTesting = false, resultMessage = message)
         }
+    }
+
+    fun activate(id: Long) {
+        viewModelScope.launch { deps.llmProviderRepository.activate(id) }
+    }
+
+    fun delete(id: Long) {
+        viewModelScope.launch { deps.llmProviderRepository.delete(id) }
+    }
+
+    fun updateModel(id: Long, model: String) {
+        if (model.isBlank()) return
+        viewModelScope.launch { deps.llmProviderRepository.updateModel(id, model) }
+    }
+
+    /** Re-fetches the model list of one provider and keeps its current model when still valid. */
+    fun refreshModels(id: Long) {
+        val provider = _uiState.value.providers.firstOrNull { it.id == id } ?: return
+        if (provider.modelsLoading) return
+        viewModelScope.launch {
+            updateProvider(id) { it.copy(modelsLoading = true, modelsError = null) }
+            val key = deps.llmProviderRepository.apiKey(id)
+            val result = deps.llmService.listModels(provider.baseUrl, key)
+            if (result.isSuccess) {
+                val selected = provider.model.ifBlank { result.models.firstOrNull().orEmpty() }
+                deps.llmProviderRepository.updateModels(id, result.models, selected)
+                updateProvider(id) {
+                    it.copy(modelsLoading = false, modelsError = null)
+                }
+            } else {
+                updateProvider(id) {
+                    it.copy(modelsLoading = false, modelsError = modelsErrorText(result))
+                }
+            }
+        }
+    }
+
+    private fun modelsErrorText(result: LlmModelsResult): String = when (result.errorKind) {
+        LlmErrorKind.UNAUTHORIZED -> deps.strings.get(R.string.llm_error_unauthorized)
+        LlmErrorKind.NETWORK -> deps.strings.get(R.string.llm_error_network)
+        LlmErrorKind.RATE_LIMITED -> deps.strings.get(R.string.llm_error_rate_limited)
+        else -> deps.strings.get(R.string.llm_models_unsupported)
+    }
+
+    private fun updateProvider(id: Long, transform: (LlmProviderUi) -> LlmProviderUi) {
+        _uiState.value = _uiState.value.copy(
+            providers = _uiState.value.providers.map {
+                if (it.id == id) transform(it) else it
+            }
+        )
     }
 }

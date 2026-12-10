@@ -177,8 +177,13 @@
     <string name="llm_exam_subjects">科目成绩：</string>
     <string name="llm_settings_desc">模型提供商、接口地址与 API 密钥</string>
     <string name="llm_provider">模型提供商</string>
-    <string name="llm_provider_none">未设置</string>
-    <string name="llm_provider_longcat">LongCat</string>
+    <string name="llm_provider_longcat">美团龙猫</string>
+    <string name="llm_provider_doubao">豆包</string>
+    <string name="llm_provider_glm">智谱 GLM</string>
+    <string name="llm_provider_qwen">千问</string>
+    <string name="llm_provider_deepseek">DeepSeek</string>
+    <string name="llm_provider_mimo">小米 MiMo</string>
+    <string name="llm_provider_kimi">Kimi</string>
     <string name="llm_provider_custom">自定义</string>
     <string name="llm_base_url">API 接口地址</string>
     <string name="llm_model">模型名称</string>
@@ -207,5 +212,16 @@
     <string name="llm_error_rate_limited">请求过于频繁，请稍后再试。</string>
     <string name="llm_error_cancelled">已停止生成</string>
     <string name="llm_error_unknown">出现未知错误</string>
+    <string name="llm_providers">模型提供商</string>
+    <string name="llm_no_providers">尚未添加提供商。添加后即可启用助手。</string>
+    <string name="llm_add_provider">添加提供商</string>
+    <string name="llm_provider_name">提供商名称</string>
+    <string name="llm_models">可用模型</string>
+    <string name="llm_models_unsupported">该提供商不支持获取模型列表，请手动输入模型名称。</string>
+    <string name="llm_refresh_models">刷新模型</string>
+    <string name="llm_delete_provider">删除提供商</string>
+    <string name="llm_delete_provider_confirm">删除 %1$s？其 API 密钥将从本机移除。</string>
+    <string name="llm_intro_title">启用 AI 助手</string>
+    <string name="llm_intro_desc">先知可以分析你的考试并解答问题。添加模型提供商和 API 密钥即可开始，也可以稍后在设置中再添加。</string>
     <string name="save">保存</string>
 </resources>

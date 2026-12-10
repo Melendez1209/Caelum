@@ -2,11 +2,16 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
-    id("org.jetbrains.kotlin.plugin.serialization") version "2.5.0-RC2"
+    id("org.jetbrains.kotlin.plugin.serialization") version "2.5.0"
 }
 android {
     namespace = "com.melendez.caelum"
-    compileSdk = 37
+    compileSdk {
+        version = beta(38) {
+            minorApiLevel = 0
+            betaVersion = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "com.melendez.caelum"
@@ -56,10 +61,8 @@ kotlin {
 dependencies {
 
     implementation(libs.androidx.compose.animation)
-    implementation(libs.androidx.material3)
     implementation(libs.core.ktx)
     implementation(libs.coil.compose)
-    implementation(libs.volley)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.security.crypto)
@@ -68,11 +71,8 @@ dependencies {
     implementation(libs.material)
 
     implementation(libs.firebase.auth.ktx)
-    implementation(libs.firebase.firestore)
     implementation(libs.firebase.messaging.ktx)
-    implementation(libs.firebase.analytics)
     implementation(libs.play.services.auth)
-    implementation(libs.firebase.ui.auth)
     implementation(libs.play.services.ads)
 
     implementation(libs.activity.ktx)
@@ -91,8 +91,6 @@ dependencies {
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
 
-    implementation(libs.accompanist.swiperefresh)
-    implementation(libs.accompanist.pager)
     implementation(libs.accompanist.pager.indicators)
 
     implementation(libs.vico.compose)
@@ -103,17 +101,10 @@ dependencies {
     implementation(libs.animation)
     implementation(libs.ui.graphics)
     implementation(libs.ui.tooling.preview)
-    implementation(libs.runtime.livedata)
     implementation(libs.material3)
     implementation(libs.material3.window.size.class1)
 
-    androidTestImplementation(libs.ui.test.junit4)
-    androidTestImplementation(platform(libs.compose.bom))
-    androidTestImplementation(libs.junit)
-    androidTestImplementation(libs.espresso.core)
-
     debugImplementation(libs.ui.tooling)
-    debugImplementation(libs.ui.test.manifest)
 
     testImplementation(libs.junit)
     testImplementation(libs.mockito.core)

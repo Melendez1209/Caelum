@@ -40,3 +40,18 @@ data class LlmResult(
         ) = LlmResult(isSuccess = false, content = partial, errorKind = kind, message = message)
     }
 }
+
+/** Result of asking a provider which model ids it exposes, for the picker. */
+data class LlmModelsResult(
+    val isSuccess: Boolean,
+    val models: List<String> = emptyList(),
+    val errorKind: LlmErrorKind? = null,
+    val message: String = ""
+) {
+    companion object {
+        fun success(models: List<String>) = LlmModelsResult(isSuccess = true, models = models)
+
+        fun failure(kind: LlmErrorKind, message: String = "") =
+            LlmModelsResult(isSuccess = false, errorKind = kind, message = message)
+    }
+}
