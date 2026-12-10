@@ -61,9 +61,9 @@ interface ExamDao {
      */
     @Query(
         """
-        SELECT subjectKey, 
-               AVG(mark) AS avgMark, 
-               AVG(fullMark) AS avgFullMark, 
+        SELECT subjectKey,
+               AVG(mark) AS avgMark,
+               AVG(fullMark) AS avgFullMark,
                COUNT(*) AS examCount
         FROM exam_scores
         WHERE examId != :excludeExamId
@@ -71,6 +71,19 @@ interface ExamDao {
         """
     )
     fun getSubjectStats(excludeExamId: Long): Flow<List<SubjectStat>>
+
+    /** Per-subject averages over every exam, for the assistant's global summary. */
+    @Query(
+        """
+        SELECT subjectKey,
+               AVG(mark) AS avgMark,
+               AVG(fullMark) AS avgFullMark,
+               COUNT(*) AS examCount
+        FROM exam_scores
+        GROUP BY subjectKey
+        """
+    )
+    fun getAllSubjectStats(): Flow<List<SubjectStat>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertExam(exam: Exam): Long
