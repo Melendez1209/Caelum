@@ -40,8 +40,10 @@ import com.melendez.caelum.ui.components.LocalScreenType
 import com.melendez.caelum.ui.components.LocalSeedColor
 import com.melendez.caelum.ui.components.rememberEnabledHaptics
 import com.melendez.caelum.ui.navigation.BackDirection
+import com.melendez.caelum.ui.navigation.LocalCurrentSceneKey
 import com.melendez.caelum.ui.navigation.Navigator
 import com.melendez.caelum.ui.navigation.fadeThrough
+import com.melendez.caelum.ui.navigation.inactiveSceneInputLock
 import com.melendez.caelum.ui.navigation.rememberNavigationState
 import com.melendez.caelum.ui.navigation.rememberOuterForwardTransition
 import com.melendez.caelum.ui.navigation.rememberOuterPopTransition
@@ -267,14 +269,19 @@ class MainActivity : AppCompatActivity() {
                                         Credits(navigator = navigator)
                                     }
                                 }
-                                NavDisplay(
-                                    entries = navigationState.toEntries(entryProvider),
-                                    onBack = { navigator.goBack() },
-                                    transitionSpec = forwardTransition,
-                                    popTransitionSpec = popTransition,
-                                    predictivePopTransitionSpec = predictivePopTransition,
-                                    sceneStrategies = remember { listOf(DialogSceneStrategy()) }
-                                )
+                                val entries = navigationState.toEntries(entryProvider)
+                                val inputLock = remember { inactiveSceneInputLock() }
+                                CompositionLocalProvider(LocalCurrentSceneKey provides entries.lastOrNull()?.contentKey) {
+                                    NavDisplay(
+                                        entries = entries,
+                                        onBack = { navigator.goBack() },
+                                        transitionSpec = forwardTransition,
+                                        popTransitionSpec = popTransition,
+                                        predictivePopTransitionSpec = predictivePopTransition,
+                                        sceneStrategies = remember { listOf(DialogSceneStrategy()) },
+                                        sceneDecoratorStrategies = remember { listOf(inputLock) }
+                                    )
+                                }
                             }
                         }
                     }
