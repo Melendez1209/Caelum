@@ -1,12 +1,19 @@
 package com.melendez.caelum.ui.viewmodel.settings
 
-import com.melendez.caelum.util.llm.LlmProviderOption
+/** One added provider as shown in the settings list. */
+data class LlmProviderUi(
+    val id: Long,
+    val name: String,
+    val model: String,
+    /** Never rendered; only used to request the local-network permission when it is local. */
+    val baseUrl: String,
+    val models: List<String> = emptyList(),
+    val modelsLoading: Boolean = false,
+    val modelsError: String? = null,
+    val isActive: Boolean = false
+)
 
 data class LlmSettingsUiState(
-    val provider: LlmProviderOption = LlmProviderOption.NONE,
-    val baseUrl: String = "",
-    val model: String = "",
-    val apiKey: String = "",
-    val isTesting: Boolean = false,
-    val resultMessage: String? = null
+    val providers: List<LlmProviderUi> = emptyList(),
+    val message: String? = null
 )

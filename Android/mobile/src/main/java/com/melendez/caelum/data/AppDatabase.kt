@@ -8,16 +8,25 @@ import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.melendez.caelum.data.dao.ChatDao
 import com.melendez.caelum.data.dao.ExamDao
+import com.melendez.caelum.data.dao.LlmProviderDao
 import com.melendez.caelum.data.dao.SettingsDao
 import com.melendez.caelum.data.entity.ChatMessage
 import com.melendez.caelum.data.entity.ChatSession
 import com.melendez.caelum.data.entity.Exam
 import com.melendez.caelum.data.entity.ExamScore
+import com.melendez.caelum.data.entity.LlmProvider
 import com.melendez.caelum.data.entity.Settings
 import java.io.File
 
 @Database(
-    entities = [Settings::class, Exam::class, ExamScore::class, ChatSession::class, ChatMessage::class],
+    entities = [
+        Settings::class,
+        Exam::class,
+        ExamScore::class,
+        ChatSession::class,
+        ChatMessage::class,
+        LlmProvider::class
+    ],
     version = 1,
     exportSchema = false
 )
@@ -27,6 +36,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun examDao(): ExamDao
 
     abstract fun chatDao(): ChatDao
+
+    abstract fun llmProviderDao(): LlmProviderDao
 
     companion object {
         private const val TAG = "AppDatabase"

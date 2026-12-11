@@ -28,6 +28,9 @@ class ExamRepository(private val database: AppDatabase) {
     fun getSubjectStats(excludeExamId: Long): Flow<List<SubjectStat>> =
         examDao.getSubjectStats(excludeExamId)
 
+    /** Per-subject averages over every exam, for the assistant's global summary. */
+    fun getAllSubjectStats(): Flow<List<SubjectStat>> = examDao.getAllSubjectStats()
+
     /**
      * Insert a new exam with its subject scores. Returns the generated exam id.
      */

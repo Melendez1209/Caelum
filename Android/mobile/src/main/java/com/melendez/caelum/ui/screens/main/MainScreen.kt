@@ -3,13 +3,16 @@ package com.melendez.caelum.ui.screens.main
 import android.annotation.SuppressLint
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuOpen
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
@@ -17,17 +20,22 @@ import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.BottomAppBar
+import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonMenu
+import androidx.compose.material3.FloatingActionButtonMenuItem
+import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFloatingActionButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.PermanentNavigationDrawer
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarArrangement
+import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.WideNavigationRail
@@ -43,6 +51,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -54,6 +63,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.melendez.caelum.R
 import com.melendez.caelum.ui.components.Haptics.tap
+import com.melendez.caelum.ui.components.Haptics.toggle
 import com.melendez.caelum.ui.components.LocalScreenType
 import com.melendez.caelum.ui.components.ShareOptionsSheet
 import com.melendez.caelum.ui.components.rememberEnabledHaptics
@@ -242,6 +252,7 @@ fun MainScreen(navigator: Navigator) {
             screens = screens,
             navigationState = navigationState,
             checkedIds = checkedIds,
+            onRequestDelete = { showDeleteDialog = true },
             onRequestShare = { showShareSheet = true },
             targetExamId = targetExamId,
             isFavorite = isFavorite,
@@ -261,6 +272,7 @@ fun MainScreen(navigator: Navigator) {
             screens = screens,
             navigationState = navigationState,
             checkedIds = checkedIds,
+            onRequestDelete = { showDeleteDialog = true },
             onRequestShare = { showShareSheet = true },
             targetExamId = targetExamId,
             isFavorite = isFavorite,
@@ -294,13 +306,16 @@ fun Main_Compact(
 ) {
 
     val isEditing = checkedIds.isNotEmpty()
+    val haptics = rememberEnabledHaptics()
+    val motionScheme = MaterialTheme.motionScheme
+    var fabMenuExpanded by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         bottomBar = {
-            NavigationBar {
-                if (!isEditing) {
+            if (!isEditing) {
+                ShortNavigationBar(arrangement = ShortNavigationBarArrangement.EqualWeight) {
                     screens.forEach { screen ->
-                        NavigationBarItem(
+                        ShortNavigationBarItem(
                             selected = screen == navigationState.topLevelRoute,
                             onClick = {
                                 innerNavigator.navigate(screen)
@@ -316,77 +331,136 @@ fun Main_Compact(
                             },
                             label = {
                                 Text(text = stringResource(id = screen.resourceId))
-                            },
-                            alwaysShowLabel = false
+                            }
                         )
                     }
-                } else {
-
-                    BottomAppBar(
-                        actions = {
-                            IconButton(onClick = onRequestShare) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Share,
-                                    contentDescription = stringResource(R.string.share)
-                                )
-                            }
-                            IconButton(onClick = onRequestPrint) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Print,
-                                    contentDescription = stringResource(R.string.print)
-                                )
-                            }
-                            IconButton(
-                                onClick = { navigator.navigate(com.melendez.caelum.ui.screens.Screens.DRP()) },
-                                enabled = checkedIds.size <= 1
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Edit,
-                                    contentDescription = stringResource(R.string.edit)
-                                )
-                            }
-                            IconButton(
+                }
+            } else {
+                // A wrapping Box keeps the toolbar sized by its content; fillMaxWidth directly on the
+                // toolbar would force minWidth to the screen width and crash its internal measure pass
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    HorizontalFloatingToolbar(
+                        expanded = true,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        floatingActionButton = {
+                            FloatingActionButton(
                                 onClick = {
-                                    if (checkedIds.isEmpty()) {
-                                        targetExamId?.let { onToggleFavorite(it) }
-                                    } else {
-                                        onToggleFavorites(hasUnfavourite)
-                                    }
+                                    haptics?.tap()
+                                    onRequestDelete()
                                 }
                             ) {
-                                Icon(
-                                    imageVector = if (checkedIds.isEmpty()) {
-                                        if (!isFavorite) Icons.Rounded.FavoriteBorder else Icons.Rounded.Favorite
-                                    } else {
-                                        if (hasUnfavourite) Icons.Rounded.FavoriteBorder else Icons.Rounded.Favorite
-                                    },
-                                    contentDescription = stringResource(
-                                        if (checkedIds.isEmpty()) {
-                                            if (isFavorite) R.string.remove_favourite else R.string.add_favourite
-                                        } else {
-                                            if (hasUnfavourite) R.string.add_favourite else R.string.remove_favourite
-                                        }
-                                    )
-                                )
-                            }
-                        },
-                        floatingActionButton = {
-                            FloatingActionButton(onClick = onRequestDelete) {
                                 Icon(
                                     imageVector = Icons.Rounded.Delete,
                                     contentDescription = stringResource(R.string.delete)
                                 )
                             }
                         }
-                    )
+                    ) {
+                        IconButton(
+                            onClick = {
+                                haptics?.tap()
+                                onRequestShare()
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Share,
+                                contentDescription = stringResource(R.string.share)
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                haptics?.tap()
+                                onRequestPrint()
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Print,
+                                contentDescription = stringResource(R.string.print)
+                            )
+                        }
+                        IconButton(
+                            onClick = { navigator.navigate(com.melendez.caelum.ui.screens.Screens.DRP()) },
+                            enabled = checkedIds.size <= 1
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = stringResource(R.string.edit)
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                val favourite =
+                                    if (checkedIds.isEmpty()) !isFavorite else hasUnfavourite
+                                haptics?.toggle(favourite)
+                                if (checkedIds.isEmpty()) {
+                                    targetExamId?.let { onToggleFavorite(it) }
+                                } else {
+                                    onToggleFavorites(hasUnfavourite)
+                                }
+                            }
+                        ) {
+                            Icon(
+                                imageVector = if (checkedIds.isEmpty()) {
+                                    if (!isFavorite) Icons.Rounded.FavoriteBorder else Icons.Rounded.Favorite
+                                } else {
+                                    if (hasUnfavourite) Icons.Rounded.FavoriteBorder else Icons.Rounded.Favorite
+                                },
+                                contentDescription = stringResource(
+                                    if (checkedIds.isEmpty()) {
+                                        if (isFavorite) R.string.remove_favourite else R.string.add_favourite
+                                    } else {
+                                        if (hasUnfavourite) R.string.add_favourite else R.string.remove_favourite
+                                    }
+                                )
+                            )
+                        }
+                    }
                 }
             }
-        }, floatingActionButton = {
-            if (navigationState.topLevelRoute != Screens.Prophets) {
-                FloatingActionButton(onClick = { navigator.navigate(com.melendez.caelum.ui.screens.Screens.DRP()) }) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = stringResource(R.string.add)
+        },
+        floatingActionButton = {
+            if (!isEditing && navigationState.topLevelRoute != Screens.Prophets) {
+                FloatingActionButtonMenu(
+                    expanded = fabMenuExpanded,
+                    button = {
+                        FloatingActionButton(
+                            onClick = {
+                                haptics?.tap()
+                                fabMenuExpanded = !fabMenuExpanded
+                            }
+                        ) {
+                            Icon(
+                                imageVector = if (fabMenuExpanded) Icons.Rounded.Close else Icons.Rounded.Add,
+                                contentDescription = stringResource(R.string.add)
+                            )
+                        }
+                    }
+                ) {
+                    FloatingActionButtonMenuItem(
+                        onClick = {
+                            fabMenuExpanded = false
+                            navigator.navigate(com.melendez.caelum.ui.screens.Screens.DRP())
+                        },
+                        icon = {
+                            Icon(imageVector = Icons.Rounded.Edit, contentDescription = null)
+                        },
+                        text = { Text(text = stringResource(R.string.add)) }
+                    )
+                    FloatingActionButtonMenuItem(
+                        onClick = {
+                            fabMenuExpanded = false
+                            navigator.navigate(com.melendez.caelum.ui.screens.Screens.Prophets())
+                        },
+                        icon = {
+                            Icon(imageVector = Icons.Rounded.SmartToy, contentDescription = null)
+                        },
+                        text = { Text(text = stringResource(R.string.prophets)) }
                     )
                 }
             }
@@ -394,7 +468,7 @@ fun Main_Compact(
     ) { paddings ->
         Crossfade(
             targetState = navigationState.topLevelRoute,
-            animationSpec = tween(durationMillis = 300),
+            animationSpec = motionScheme.defaultEffectsSpec(),
             label = "InnerTabTransition"
         ) { screen ->
             when (screen) {
@@ -426,6 +500,7 @@ fun Main_Medium(
     screens: List<Screens>,
     navigationState: com.melendez.caelum.ui.navigation.NavigationState,
     checkedIds: SnapshotStateList<Long>,
+    onRequestDelete: () -> Unit,
     onRequestShare: () -> Unit,
     targetExamId: Long?,
     isFavorite: Boolean,
@@ -436,6 +511,9 @@ fun Main_Medium(
 ) {
 
     val isEditing = checkedIds.isNotEmpty()
+    val haptics = rememberEnabledHaptics()
+    val motionScheme = MaterialTheme.motionScheme
+    var fabMenuExpanded by rememberSaveable { mutableStateOf(false) }
     val wideNavigationRailState = rememberWideNavigationRailState()
     val wideNavigationRailScope = rememberCoroutineScope()
 
@@ -492,10 +570,38 @@ fun Main_Medium(
                 bottomBar = {
                     if (isEditing) {
 
-                        BottomAppBar(
-                            actions = {
+                        // A wrapping Box keeps the toolbar sized by its content; fillMaxWidth directly on
+                        // the toolbar would force minWidth to the screen width and crash its internal
+                        // measure pass
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            HorizontalFloatingToolbar(
+                                expanded = true,
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                floatingActionButton = {
+                                    FloatingActionButton(
+                                        onClick = {
+                                            haptics?.tap()
+                                            onRequestDelete()
+                                        }
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Delete,
+                                            contentDescription = stringResource(R.string.delete)
+                                        )
+                                    }
+                                }
+                            ) {
                                 IconButton(
-                                    onClick = onRequestShare,
+                                    onClick = {
+                                        haptics?.tap()
+                                        onRequestShare()
+                                    },
                                     enabled = checkedIds.size <= 1
                                 ) {
                                     Icon(
@@ -503,7 +609,12 @@ fun Main_Medium(
                                         contentDescription = stringResource(R.string.share)
                                     )
                                 }
-                                IconButton(onClick = onRequestPrint) {
+                                IconButton(
+                                    onClick = {
+                                        haptics?.tap()
+                                        onRequestPrint()
+                                    }
+                                ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Print,
                                         contentDescription = stringResource(R.string.print)
@@ -520,6 +631,9 @@ fun Main_Medium(
                                 }
                                 IconButton(
                                     onClick = {
+                                        val favourite =
+                                            if (checkedIds.isEmpty()) !isFavorite else hasUnfavourite
+                                        haptics?.toggle(favourite)
                                         if (checkedIds.isEmpty()) {
                                             targetExamId?.let { onToggleFavorite(it) }
                                         } else {
@@ -543,15 +657,52 @@ fun Main_Medium(
                                     )
                                 }
                             }
-                        )
+                        }
                     }
                 },
                 floatingActionButton = {
-                    if (navigationState.topLevelRoute != Screens.Prophets) {
-                        LargeFloatingActionButton(onClick = { navigator.navigate(com.melendez.caelum.ui.screens.Screens.DRP()) }) {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = stringResource(R.string.add)
+                    if (!isEditing && navigationState.topLevelRoute != Screens.Prophets) {
+                        FloatingActionButtonMenu(
+                            expanded = fabMenuExpanded,
+                            button = {
+                                LargeFloatingActionButton(
+                                    onClick = {
+                                        haptics?.tap()
+                                        fabMenuExpanded = !fabMenuExpanded
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = if (fabMenuExpanded) Icons.Rounded.Close else Icons.Rounded.Add,
+                                        contentDescription = stringResource(R.string.add)
+                                    )
+                                }
+                            }
+                        ) {
+                            FloatingActionButtonMenuItem(
+                                onClick = {
+                                    fabMenuExpanded = false
+                                    navigator.navigate(com.melendez.caelum.ui.screens.Screens.DRP())
+                                },
+                                icon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Edit,
+                                        contentDescription = null
+                                    )
+                                },
+                                text = { Text(text = stringResource(R.string.add)) }
+                            )
+                            FloatingActionButtonMenuItem(
+                                onClick = {
+                                    fabMenuExpanded = false
+                                    navigator.navigate(com.melendez.caelum.ui.screens.Screens.Prophets())
+                                },
+                                icon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.SmartToy,
+                                        contentDescription = null
+                                    )
+                                },
+                                text = { Text(text = stringResource(R.string.prophets)) }
                             )
                         }
                     }
@@ -559,7 +710,7 @@ fun Main_Medium(
             ) { paddings ->
                 Crossfade(
                     targetState = navigationState.topLevelRoute,
-                    animationSpec = tween(durationMillis = 300),
+                    animationSpec = motionScheme.defaultEffectsSpec(),
                     label = "InnerTabTransition"
                 ) { screen ->
                     when (screen) {
@@ -592,6 +743,7 @@ fun Main_Expanded(
     screens: List<Screens>,
     navigationState: com.melendez.caelum.ui.navigation.NavigationState,
     checkedIds: SnapshotStateList<Long>,
+    onRequestDelete: () -> Unit,
     onRequestShare: () -> Unit,
     targetExamId: Long?,
     isFavorite: Boolean,
@@ -602,6 +754,9 @@ fun Main_Expanded(
 ) {
 
     val isEditing = checkedIds.isNotEmpty()
+    val haptics = rememberEnabledHaptics()
+    val motionScheme = MaterialTheme.motionScheme
+    var fabMenuExpanded by rememberSaveable { mutableStateOf(false) }
 
     Surface(modifier = Modifier.fillMaxSize()) {
         PermanentNavigationDrawer(
@@ -632,10 +787,38 @@ fun Main_Expanded(
                 bottomBar = {
                     if (isEditing) {
 
-                        BottomAppBar(
-                            actions = {
+                        // A wrapping Box keeps the toolbar sized by its content; fillMaxWidth directly on
+                        // the toolbar would force minWidth to the screen width and crash its internal
+                        // measure pass
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            HorizontalFloatingToolbar(
+                                expanded = true,
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                floatingActionButton = {
+                                    FloatingActionButton(
+                                        onClick = {
+                                            haptics?.tap()
+                                            onRequestDelete()
+                                        }
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Delete,
+                                            contentDescription = stringResource(R.string.delete)
+                                        )
+                                    }
+                                }
+                            ) {
                                 IconButton(
-                                    onClick = onRequestShare,
+                                    onClick = {
+                                        haptics?.tap()
+                                        onRequestShare()
+                                    },
                                     enabled = checkedIds.size <= 1
                                 ) {
                                     Icon(
@@ -643,7 +826,12 @@ fun Main_Expanded(
                                         contentDescription = stringResource(R.string.share)
                                     )
                                 }
-                                IconButton(onClick = onRequestPrint) {
+                                IconButton(
+                                    onClick = {
+                                        haptics?.tap()
+                                        onRequestPrint()
+                                    }
+                                ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Print,
                                         contentDescription = stringResource(R.string.print)
@@ -660,6 +848,9 @@ fun Main_Expanded(
                                 }
                                 IconButton(
                                     onClick = {
+                                        val favourite =
+                                            if (checkedIds.isEmpty()) !isFavorite else hasUnfavourite
+                                        haptics?.toggle(favourite)
                                         if (checkedIds.isEmpty()) {
                                             targetExamId?.let { onToggleFavorite(it) }
                                         } else {
@@ -683,15 +874,52 @@ fun Main_Expanded(
                                     )
                                 }
                             }
-                        )
+                        }
                     }
                 },
                 floatingActionButton = {
-                    if (navigationState.topLevelRoute != Screens.Prophets) {
-                        LargeFloatingActionButton(onClick = { navigator.navigate(com.melendez.caelum.ui.screens.Screens.DRP()) }) {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = stringResource(R.string.add)
+                    if (!isEditing && navigationState.topLevelRoute != Screens.Prophets) {
+                        FloatingActionButtonMenu(
+                            expanded = fabMenuExpanded,
+                            button = {
+                                LargeFloatingActionButton(
+                                    onClick = {
+                                        haptics?.tap()
+                                        fabMenuExpanded = !fabMenuExpanded
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = if (fabMenuExpanded) Icons.Rounded.Close else Icons.Rounded.Add,
+                                        contentDescription = stringResource(R.string.add)
+                                    )
+                                }
+                            }
+                        ) {
+                            FloatingActionButtonMenuItem(
+                                onClick = {
+                                    fabMenuExpanded = false
+                                    navigator.navigate(com.melendez.caelum.ui.screens.Screens.DRP())
+                                },
+                                icon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Edit,
+                                        contentDescription = null
+                                    )
+                                },
+                                text = { Text(text = stringResource(R.string.add)) }
+                            )
+                            FloatingActionButtonMenuItem(
+                                onClick = {
+                                    fabMenuExpanded = false
+                                    navigator.navigate(com.melendez.caelum.ui.screens.Screens.Prophets())
+                                },
+                                icon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.SmartToy,
+                                        contentDescription = null
+                                    )
+                                },
+                                text = { Text(text = stringResource(R.string.prophets)) }
                             )
                         }
                     }
@@ -699,7 +927,7 @@ fun Main_Expanded(
             ) { paddings ->
                 Crossfade(
                     targetState = navigationState.topLevelRoute,
-                    animationSpec = tween(durationMillis = 300),
+                    animationSpec = motionScheme.defaultEffectsSpec(),
                     label = "InnerTabTransition"
                 ) { screen ->
                     when (screen) {

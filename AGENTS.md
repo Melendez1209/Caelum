@@ -21,7 +21,7 @@ messages, Markdown files and similar content in British English.
 
 ## Repository layout (monorepo, single git repo at root)
 
-- `Android/` - the main workspace: Gradle project with two modules, `mobile` (phone app, package `com.melendez.caelum`).
+- `Android/` - the main workspace: Gradle project with one module, `mobile` (phone app, package `com.melendez.caelum`).
   Active branch `dev_Android`.
 - `HarmonyOS/` - HarmonyOS app (hvigor build); `Web/` - static Vite site. Usually out of scope for Android work.
 - `Winui3/` - Windows desktop app (WinUI 3 / Windows App SDK). Active branch `dev_win`.
@@ -29,15 +29,15 @@ messages, Markdown files and similar content in British English.
 ## Android specifics
 
 - Build with the Gradle wrapper on Windows: `.\gradlew.bat`. Useful tasks: `:mobile:assembleDebug`,
-  `:mobile:testDebugUnitTest`, `:wear:assembleDebug`.
+  `:mobile:testDebugUnitTest`.
 - Run one unit test with `--tests`, e.g.
   `.\gradlew.bat :mobile:testDebugUnitTest --tests "com.melendez.caelum.util.SettingsCoreKtTest"`.
 - Dependency versions live only in `gradle/libs.versions.toml` - add/update there, never inline.
-- Toolchain: AGP `9.4.0-alpha08`, Kotlin `2.4.0`, Gradle `9.6.1`, JDK 17 toolchain, compileSdk 37 / targetSdk 36, minSdk
-  29 (mobile) / 30 (wear). "Stable" version suggestions will usually be wrong here; match existing versions.
+- Toolchain: AGP `9.4.0-alpha08`, Kotlin `2.4.0`, Gradle `9.6.1`, JDK 17 toolchain, compileSdk 38.0-beta1 / targetSdk 37,
+  minSdk 29 (mobile). "Stable" version suggestions will usually be wrong here; match existing versions.
 - UI: Jetpack Compose + Material 3 (Material Expressive). `mobile` navigates with androidx Navigation3
   (`androidx.navigation3`), not classic navigation-compose.
-- `mobile` uses Room + KSP (`data/` package), Firebase (auth/firestore/messaging/analytics), AdMob, Coil.
+- `mobile` uses Room + KSP (`data/` package), Firebase (auth/messaging), AdMob, Coil.
 - `mobile/google-services.json` is gitignored (root `.gitignore`); a clean clone will not build `mobile` until that file
   is restored.
 - Secrets: `mobile/build.gradle.kts` embeds an API key via `buildConfigField` in both build types. Never add new
@@ -105,13 +105,13 @@ messages, Markdown files and similar content in British English.
   code:
 
 - `Web/` — marketing/landing site (Vite, plain HTML/CSS/JS, no framework). Most active work.
-- `Android/` — Kotlin + Jetpack Compose (Material 3), Gradle Kotlin DSL, `mobile` + `wear` modules.
+- `Android/` — Kotlin + Jetpack Compose (Material 3), Gradle Kotlin DSL, `mobile` module.
 - `HarmonyOS/` — ArkTS app for DevEco Studio (hvigor build).
 
 ## Git workflow
 
-- Default branch is `main`. Feature work happens on per-platform branches: `dev_web`, `dev_android`, `dev_harmony`,
-  `dev_wear`. Currently checked out: `dev_web`.
+- Default branch is `main`. Feature work happens on per-platform branches: `dev_web`, `dev_android`, `dev_harmony`.
+  Currently checked out: `dev_web`.
 - All Git commits require explicit human confirmation before running.
 - Pushes to `main` touching `Web/**` trigger `.github/workflows/static.yml`, which deploys the **raw `Web/` directory**
   to GitHub Pages — there is no build step, so `src/`/`css/` edits go live as-is after the push. `vite build` output
@@ -141,7 +141,7 @@ Gotchas:
 
 ## Android (`Android/`)
 
-- Jetpack Compose + Material 3, Gradle Kotlin DSL, modules `mobile` and `wear`. Build with `gradlew.bat`/`./gradlew`;
+- Jetpack Compose + Material 3, Gradle Kotlin DSL, module `mobile`. Build with `gradlew.bat`/`./gradlew`;
   developed in Android Studio.
 
 ## HarmonyOS (`HarmonyOS/`)

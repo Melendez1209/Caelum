@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.melendez.caelum.R
+import com.melendez.caelum.ui.components.Haptics.confirm
 import com.melendez.caelum.ui.components.Haptics.tap
 import com.melendez.caelum.ui.components.rememberEnabledHaptics
 import com.melendez.caelum.ui.navigation.Navigator
@@ -58,6 +59,7 @@ fun DRP(
             confirmButton = {
                 Button(
                     onClick = {
+                        haptics?.confirm()
                         showingDialog = false
                         //TODO: Save incomplete content
                         navigator.goBack()
@@ -69,6 +71,7 @@ fun DRP(
             dismissButton = {
                 OutlinedButton(
                     onClick = {
+                        haptics?.tap()
                         showingDialog = false
                         navigator.goBack()
                     }
@@ -140,9 +143,10 @@ fun DRP(
             DateRangePicker(state = state, modifier = Modifier.fillMaxSize())
         }
     }
-    BackHandler {
-        if (state.selectedStartDateMillis != null) showingDialog = true
-        else navigator.goBack()
+    // Only intercept back while there is a range to confirm. When nothing is selected the page
+    // leaves the gesture to NavDisplay, so the pop transition stays predictive
+    BackHandler(enabled = state.selectedStartDateMillis != null) {
+        showingDialog = true
     }
 }
 

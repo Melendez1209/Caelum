@@ -26,7 +26,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.scene.DialogSceneStrategy
 import androidx.navigation3.ui.NavDisplay
-import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import com.google.android.gms.tasks.OnCompleteListener
 import com.google.firebase.messaging.FirebaseMessaging
 import com.melendez.caelum.colour.LocalTonalPalettes
@@ -41,8 +40,10 @@ import com.melendez.caelum.ui.components.LocalScreenType
 import com.melendez.caelum.ui.components.LocalSeedColor
 import com.melendez.caelum.ui.components.rememberEnabledHaptics
 import com.melendez.caelum.ui.navigation.BackDirection
+import com.melendez.caelum.ui.navigation.LocalCurrentSceneKey
 import com.melendez.caelum.ui.navigation.Navigator
 import com.melendez.caelum.ui.navigation.fadeThrough
+import com.melendez.caelum.ui.navigation.inactiveSceneInputLock
 import com.melendez.caelum.ui.navigation.rememberNavigationState
 import com.melendez.caelum.ui.navigation.rememberOuterForwardTransition
 import com.melendez.caelum.ui.navigation.rememberOuterPopTransition
@@ -142,7 +143,8 @@ class MainActivity : AppCompatActivity() {
             } ?: DarkThemePreference()
             val isDarkTheme = darkThemePreference.isDarkTheme(isSystemInDarkTheme)
 
-            val screenWidthBackOwner = rememberScreenWidthBackOwner(
+            rememberScreenWidthBackOwner(
+                parentOwner = this@MainActivity,
                 onExit = { finish() },
                 predictiveBackEnabled = settings?.predictiveBackEnabled ?: true
             )
@@ -150,7 +152,6 @@ class MainActivity : AppCompatActivity() {
             // Setting the CompositionLocalProvider to Provide Theme Parameters
             CompositionLocalProvider(
                 LocalActivity provides this,
-                LocalNavigationEventDispatcherOwner provides screenWidthBackOwner,
                 LocalDarkTheme provides darkThemePreference,
                 LocalSeedColor provides (settings?.themeColor ?: DEFAULT_SEED_COLOR),
                 LocalDynamicColorSwitch provides (settings?.isDynamicColorEnabled ?: false),
@@ -268,14 +269,19 @@ class MainActivity : AppCompatActivity() {
                                         Credits(navigator = navigator)
                                     }
                                 }
-                                NavDisplay(
-                                    entries = navigationState.toEntries(entryProvider),
-                                    onBack = { navigator.goBack() },
-                                    transitionSpec = forwardTransition,
-                                    popTransitionSpec = popTransition,
-                                    predictivePopTransitionSpec = predictivePopTransition,
-                                    sceneStrategies = remember { listOf(DialogSceneStrategy()) }
-                                )
+                                val entries = navigationState.toEntries(entryProvider)
+                                val inputLock = remember { inactiveSceneInputLock() }
+                                CompositionLocalProvider(LocalCurrentSceneKey provides entries.lastOrNull()?.contentKey) {
+                                    NavDisplay(
+                                        entries = entries,
+                                        onBack = { navigator.goBack() },
+                                        transitionSpec = forwardTransition,
+                                        popTransitionSpec = popTransition,
+                                        predictivePopTransitionSpec = predictivePopTransition,
+                                        sceneStrategies = remember { listOf(DialogSceneStrategy()) },
+                                        sceneDecoratorStrategies = remember { listOf(inputLock) }
+                                    )
+                                }
                             }
                         }
                     }

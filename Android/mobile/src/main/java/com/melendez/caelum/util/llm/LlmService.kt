@@ -3,12 +3,11 @@ package com.melendez.caelum.util.llm
 import com.melendez.caelum.R
 
 /**
- * The model behind the assistant. Reads the stored provider configuration and the API key, then sends
- * the conversation to an OpenAI-compatible endpoint through [client].
+ * The model behind the assistant. Reads the active provider configuration, then sends the
+ * conversation to an OpenAI-compatible endpoint through [client].
  */
 class LlmService(
     private val config: LlmConfigSource,
-    private val secrets: LlmSecretStore,
     private val strings: LlmStrings,
     private val client: OpenAiCompatibleLlmClient = OpenAiCompatibleLlmClient()
 ) {
@@ -17,23 +16,14 @@ class LlmService(
     private val maxHistoryMessages = 20
 
     suspend fun isConfigured(): Boolean {
-        val settings = config.currentSettings() ?: return false
-        val option = LlmProviderOption.from(settings.llmProviderValue)
-        if (option == LlmProviderOption.NONE) return false
-        if (readApiKey().isNullOrBlank()) return false
-        val baseUrl = resolveBaseUrl(option, settings.llmBaseUrl)
-        val model = resolveModel(option, settings.llmModel)
-        return baseUrl.isNotBlank() && model.isNotBlank()
+        val active = config.currentConfig() ?: return false
+        return active.baseUrl.isNotBlank() &&
+                active.model.isNotBlank() &&
+                active.apiKey.isNotBlank()
     }
 
     /** Cancels the in-flight completion, e.g. when the user presses stop. */
     fun cancelActive() = client.cancelActive()
-
-    /** Stores or clears the API key. An empty value removes it. */
-    fun setApiKey(apiKey: String?) {
-        if (apiKey.isNullOrBlank()) secrets.delete(API_KEY_SLOT)
-        else secrets.write(API_KEY_SLOT, apiKey.trim())
-    }
 
     /**
      * Sends the conversation and streams the reply through [progress]. The system prompt is only
@@ -46,18 +36,10 @@ class LlmService(
         progress: ((String) -> Unit)? = null,
         includeSystemPrompt: Boolean = true
     ): LlmResult {
-        val settings =
-            config.currentSettings() ?: return LlmResult.failure(LlmErrorKind.NOT_CONFIGURED)
-        val option = LlmProviderOption.from(settings.llmProviderValue)
-
-        if (option == LlmProviderOption.NONE) return LlmResult.failure(LlmErrorKind.NOT_CONFIGURED)
-
-        val apiKey = readApiKey()
-        if (apiKey.isNullOrBlank()) return LlmResult.failure(LlmErrorKind.NOT_CONFIGURED)
-
-        val baseUrl = resolveBaseUrl(option, settings.llmBaseUrl)
-        val model = resolveModel(option, settings.llmModel)
-        if (baseUrl.isBlank() || model.isBlank()) return LlmResult.failure(LlmErrorKind.NOT_CONFIGURED)
+        val active = config.currentConfig() ?: return LlmResult.failure(LlmErrorKind.NOT_CONFIGURED)
+        if (active.baseUrl.isBlank() || active.model.isBlank() || active.apiKey.isBlank()) {
+            return LlmResult.failure(LlmErrorKind.NOT_CONFIGURED)
+        }
 
         val messages = mutableListOf<LlmMessage>()
         if (includeSystemPrompt) {
@@ -70,36 +52,43 @@ class LlmService(
         }
         messages += history.takeLast(maxHistoryMessages)
 
-        return client.complete(baseUrl, apiKey, model, messages, progress = progress)
+        return client.complete(
+            active.baseUrl,
+            active.apiKey,
+            active.model,
+            messages,
+            progress = progress
+        )
     }
 
-    /** Tests configuration typed into settings without saving it first. */
-    suspend fun testConnection(baseUrl: String, model: String, apiKey: String? = null): LlmResult {
-        val key = if (apiKey.isNullOrBlank()) readApiKey() else apiKey.trim()
-        if (baseUrl.isBlank() || model.isBlank() || key.isNullOrBlank()) {
+    /** Tests configuration typed into the add dialogue without saving it first. */
+    suspend fun testConnection(baseUrl: String, model: String, apiKey: String): LlmResult {
+        if (baseUrl.isBlank() || model.isBlank() || apiKey.isBlank()) {
             return LlmResult.failure(LlmErrorKind.NOT_CONFIGURED)
         }
-        return client.testConnection(baseUrl, key, model)
+        return client.testConnection(baseUrl.trim(), apiKey.trim(), model.trim())
+    }
+
+    /** Fetches the model ids a provider exposes, for the add dialogue and the settings list. */
+    suspend fun listModels(baseUrl: String, apiKey: String): LlmModelsResult {
+        if (baseUrl.isBlank() || apiKey.isBlank()) {
+            return LlmModelsResult.failure(LlmErrorKind.NOT_CONFIGURED)
+        }
+        return client.listModels(baseUrl.trim(), apiKey.trim())
     }
 
     /** Asks the model for a short title; returns an empty string when it is unavailable. */
     suspend fun generateTitle(firstMessage: String): String {
-        val settings = config.currentSettings() ?: return ""
-        val option = LlmProviderOption.from(settings.llmProviderValue)
-        if (option == LlmProviderOption.NONE) return ""
-
-        val apiKey = readApiKey() ?: return ""
-        if (apiKey.isBlank()) return ""
-
-        val baseUrl = resolveBaseUrl(option, settings.llmBaseUrl)
-        val model = resolveModel(option, settings.llmModel)
-        if (baseUrl.isBlank() || model.isBlank()) return ""
+        val active = config.currentConfig() ?: return ""
+        if (active.baseUrl.isBlank() || active.model.isBlank() || active.apiKey.isBlank()) {
+            return ""
+        }
 
         val prompt = strings.format(R.string.llm_title_prompt, firstMessage)
         val result = client.complete(
-            baseUrl,
-            apiKey,
-            model,
+            active.baseUrl,
+            active.apiKey,
+            active.model,
             listOf(LlmMessage.user(prompt)),
             stream = false,
             maxTokens = 48
@@ -109,19 +98,5 @@ class LlmService(
         val title = result.content.trim().ifEmpty { return "" }
         val firstLine = title.lineSequence().first().trim()
         return firstLine.take(40)
-    }
-
-    private fun readApiKey(): String? = secrets.read(API_KEY_SLOT)
-
-    private fun resolveBaseUrl(option: LlmProviderOption, stored: String): String =
-        stored.takeIf { it.isNotBlank() }?.trim()
-            ?: LlmProviderPresets.find(option)?.defaultBaseUrl.orEmpty()
-
-    private fun resolveModel(option: LlmProviderOption, stored: String): String =
-        stored.takeIf { it.isNotBlank() }?.trim()
-            ?: LlmProviderPresets.find(option)?.defaultModel.orEmpty()
-
-    companion object {
-        const val API_KEY_SLOT = "llm_api_key"
     }
 }

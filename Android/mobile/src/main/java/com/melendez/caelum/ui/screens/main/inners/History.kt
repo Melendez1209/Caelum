@@ -1,6 +1,5 @@
 package com.melendez.caelum.ui.screens.main.inners
 
-import android.annotation.SuppressLint
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -10,30 +9,35 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
@@ -46,17 +50,22 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExpandedFullScreenSearchBar
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SearchBar
+import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -66,6 +75,8 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.material3.rememberSearchBarState
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -79,6 +90,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.stringResource
@@ -94,6 +106,9 @@ import com.melendez.caelum.data.entity.ExamWithTotal
 import com.melendez.caelum.svg.DynamicColorImageVectors
 import com.melendez.caelum.svg.drawablevectors.download
 import com.melendez.caelum.ui.components.Haptics.longPress
+import com.melendez.caelum.ui.components.Haptics.select
+import com.melendez.caelum.ui.components.Haptics.tap
+import com.melendez.caelum.ui.components.Haptics.toggle
 import com.melendez.caelum.ui.components.rememberEnabledHaptics
 import com.melendez.caelum.ui.navigation.NavigationState
 import com.melendez.caelum.ui.navigation.Navigator
@@ -116,12 +131,8 @@ private const val REFRESH_TIMEOUT_MILLIS = 500L
 /** Percentage for the history list, two decimal places, e.g. `87.35%`. */
 private fun formatPercent(value: Float): String = "%.2f%%".format(value)
 
-@SuppressLint("MemberExtensionConflict")
 @Suppress("DEPRECATION")
-@OptIn(
-    ExperimentalMaterial3Api::class,
-    ExperimentalMaterial3ExpressiveApi::class
-)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun History(
     paddingValues: PaddingValues? = null,
@@ -138,8 +149,9 @@ fun History(
         storedSettings?.historyViewMode ?: HistoryViewMode.DEFAULT.value
     )
 
-    var key by rememberSaveable { mutableStateOf("") }
-    var active by rememberSaveable { mutableStateOf(false) }
+    val searchBarState = rememberSearchBarState()
+    val textFieldState = rememberTextFieldState()
+    val key = textFieldState.text.toString()
     // Room already keeps every list live, so a pull-to-refresh just starts a fresh subscription
     var refreshTick by rememberSaveable { mutableIntStateOf(0) }
     var isRefreshing by rememberSaveable { mutableStateOf(false) }
@@ -165,6 +177,7 @@ fun History(
     }
     val isEditing = checkedIds.isNotEmpty()
     val haptics = rememberEnabledHaptics()
+    val motionScheme = MaterialTheme.motionScheme
 
     // Selection must never outlive the rows it was taken from, otherwise the tri-state header and
     // the delete action would act on exams the user can no longer see
@@ -177,7 +190,7 @@ fun History(
         label = "Checkbox spacing to expand or not"
     )
     val searchbarPadding by animateDpAsState(
-        targetValue = if (active) 0.dp else 12.dp,
+        targetValue = if (searchBarState.currentValue == SearchBarValue.Expanded) 0.dp else 12.dp,
         label = "SearchBar spacing to expand or not"
     )
 
@@ -187,6 +200,7 @@ fun History(
         else -> ToggleableState.Off
     }
     val toggleTriState: () -> Unit = {
+        haptics?.toggle(triState != ToggleableState.On)
         if (triState == ToggleableState.On) {
             checkedIds.clear()
         } else {
@@ -197,9 +211,12 @@ fun History(
 
     fun select(examId: Long, selected: Boolean) {
         if (selected) {
-            if (examId !in checkedIds) checkedIds.add(examId)
+            if (examId !in checkedIds) {
+                checkedIds.add(examId)
+                haptics?.toggle(true)
+            }
         } else {
-            checkedIds.remove(examId)
+            if (checkedIds.remove(examId)) haptics?.toggle(false)
         }
     }
 
@@ -223,48 +240,67 @@ fun History(
                     }
                 )
             } else {
+                val inputField = @Composable {
+                    SearchBarDefaults.InputField(
+                        textFieldState = textFieldState,
+                        searchBarState = searchBarState,
+                        onSearch = {
+                            coroutineScope.launch { searchBarState.animateToCollapsed() }
+                        },
+                        placeholder = { Text(text = stringResource(R.string.search)) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Search,
+                                contentDescription = stringResource(R.string.search)
+                            )
+                        },
+                        trailingIcon = {
+                            IconButton(
+                                enabled = textFieldState.text.isNotEmpty() ||
+                                        searchBarState.currentValue == SearchBarValue.Expanded,
+                                onClick = {
+                                    haptics?.tap()
+                                    if (textFieldState.text.isNotEmpty()) {
+                                        textFieldState.clearText()
+                                    } else {
+                                        coroutineScope.launch {
+                                            searchBarState.animateToCollapsed()
+                                        }
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = if (textFieldState.text.isNotEmpty()) {
+                                        stringResource(R.string.clear)
+                                    } else {
+                                        stringResource(R.string.close_bar)
+                                    }
+                                )
+                            }
+                        }
+                    )
+                }
+
                 SearchBar(
-                    query = key,
-                    onQueryChange = { key = it },
-                    onSearch = { active = false },
-                    active = active,
-                    onActiveChange = { active = it },
+                    state = searchBarState,
+                    inputField = inputField,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = searchbarPadding),
-                    placeholder = { Text(text = stringResource(R.string.search)) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Rounded.Search,
-                            contentDescription = stringResource(R.string.search)
-                        )
-                    },
-                    trailingIcon = {
-                        IconButton(
-                            enabled = key.isNotBlank() || active,
-                            onClick = {
-                                if (key.isNotBlank()) {
-                                    key = ""
-                                } else {
-                                    active = false
-                                }
-                            }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = if (key.isNotBlank()) stringResource(R.string.clear) else stringResource(
-                                    R.string.close_bar
-                                )
-                            )
-                        }
-                    }
+                        .statusBarsPadding()
+                        .padding(horizontal = searchbarPadding)
+                )
+
+                ExpandedFullScreenSearchBar(
+                    state = searchBarState,
+                    inputField = inputField
                 ) {
                     LazyColumn(modifier = Modifier.fillMaxWidth()) {
                         if (exams.isNotEmpty()) {
                             item {
                                 Text(
                                     text = stringResource(R.string.exam),
-                                    style = MaterialTheme.typography.labelLarge,
+                                    style = MaterialTheme.typography.labelLargeEmphasized,
                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                                 )
                             }
@@ -286,7 +322,7 @@ fun History(
                                     )
                                 },
                                 modifier = Modifier.clickable {
-                                    active = false
+                                    coroutineScope.launch { searchBarState.animateToCollapsed() }
                                     navigator.navigate(Screens.Detail(examId = item.exam.id))
                                 },
                                 leadingContent = {
@@ -304,7 +340,7 @@ fun History(
                             item {
                                 Text(
                                     text = stringResource(R.string.llm_sessions),
-                                    style = MaterialTheme.typography.labelLarge,
+                                    style = MaterialTheme.typography.labelLargeEmphasized,
                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                                 )
                             }
@@ -317,8 +353,8 @@ fun History(
                                     Text(item.title.ifBlank { stringResource(R.string.llm_new_session) })
                                 },
                                 modifier = Modifier.clickable {
-                                    active = false
                                     coroutineScope.launch {
+                                        searchBarState.animateToCollapsed()
                                         chatViewModel.selectSession(item.id)
                                         navigator.navigate(Screens.Prophets())
                                     }
@@ -361,7 +397,12 @@ fun History(
                             HistoryViewMode.entries.forEachIndexed { index, mode ->
                                 SegmentedButton(
                                     selected = viewMode == mode,
-                                    onClick = { preferenceUtil.updateHistoryViewMode(mode) },
+                                    onClick = {
+                                        if (viewMode != mode) {
+                                            haptics?.select()
+                                            preferenceUtil.updateHistoryViewMode(mode)
+                                        }
+                                    },
                                     shape = SegmentedButtonDefaults.itemShape(
                                         index = index,
                                         count = HistoryViewMode.entries.size
@@ -384,40 +425,13 @@ fun History(
                         AnimatedContent(
                             targetState = viewMode,
                             transitionSpec = {
-                                (fadeIn(animationSpec = tween(220)) togetherWith
-                                        fadeOut(animationSpec = tween(180)))
+                                (fadeIn(motionScheme.defaultEffectsSpec()) togetherWith
+                                        fadeOut(motionScheme.defaultEffectsSpec()))
                                     .using(SizeTransform(clip = false))
                             },
                             label = "HistoryDensityTransition"
                         ) { mode ->
                             Column {
-                                if (mode == HistoryViewMode.LIST) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(
-                                                start = rowPadding + if (isEditing) 48.dp else 0.dp,
-                                                end = 12.dp,
-                                                top = 12.dp,
-                                                bottom = 12.dp
-                                            ),
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.exam),
-                                            style = MaterialTheme.typography.titleMedium
-                                        )
-                                        Text(
-                                            text = stringResource(R.string.mark),
-                                            style = MaterialTheme.typography.titleMedium
-                                        )
-                                        Text(
-                                            text = stringResource(R.string.score_rate),
-                                            style = MaterialTheme.typography.titleMedium
-                                        )
-                                    }
-                                }
-
                                 val pullToRefreshState: PullToRefreshState =
                                     rememberPullToRefreshState()
 
@@ -445,69 +459,109 @@ fun History(
                                                     )
                                                 } else {
                                                     Modifier
-                                                }
+                                                },
+                                            contentPadding = PaddingValues(
+                                                start = 12.dp,
+                                                end = 12.dp,
+                                                top = 6.dp,
+                                                bottom = 6.dp
+                                            ),
+                                            // Expressive segmented lists keep their items visually connected
+                                            verticalArrangement =
+                                                Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
                                         ) {
-                                            items(exams, key = { it.exam.id }) { item ->
-                                                Row(
-                                                    modifier = Modifier.padding(
-                                                        top = 6.dp,
-                                                        bottom = 6.dp,
-                                                        start = rowPadding,
-                                                        end = 12.dp
+                                            itemsIndexed(
+                                                exams,
+                                                key = { _, item -> item.exam.id }
+                                            ) { index, item ->
+                                                SegmentedListItem(
+                                                    supportingContent = {
+                                                        Text(
+                                                            text = formatPercent(
+                                                                percentage(
+                                                                    item.totalMark,
+                                                                    item.totalFullMark
+                                                                )
+                                                            ),
+                                                            style = MaterialTheme.typography.bodyLarge,
+                                                            maxLines = 1,
+                                                            modifier = Modifier.padding(start = 8.dp)
+                                                        )
+                                                    },
+                                                    onClick = {
+                                                        if (isEditing) {
+                                                            select(
+                                                                item.exam.id,
+                                                                item.exam.id !in checkedIds
+                                                            )
+                                                        } else {
+                                                            navigator.navigate(Screens.Detail(examId = item.exam.id))
+                                                        }
+                                                    },
+                                                    shapes = ListItemDefaults.segmentedShapes(
+                                                        index = index,
+                                                        count = exams.size
                                                     ),
-                                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    AnimatedVisibility(visible = isEditing) {
-                                                        Checkbox(
+                                                    colors = ListItemDefaults.colors(
+                                                        containerColor = MaterialTheme.colorScheme.surfaceContainer
+                                                    ),
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .animateItem(
+                                                            fadeInSpec = motionScheme.defaultEffectsSpec(),
+                                                            placementSpec = motionScheme.defaultSpatialSpec(),
+                                                            fadeOutSpec = motionScheme.defaultEffectsSpec()
+                                                        )
+                                                        .sharedBounds(
+                                                            sharedContentState =
+                                                                rememberSharedContentState(key = "exam-card-${item.exam.id}"),
+                                                            animatedVisibilityScope = this@AnimatedContent
+                                                        ),
+                                                    onLongClick = {
+                                                        if (isEditing) {
+                                                            checkedIds.clear()
+                                                        } else {
+                                                            haptics?.longPress()
+                                                            checkedIds.add(item.exam.id)
+                                                        }
+                                                    },
+                                                    leadingContent = {
+                                                        AnimatedSelectionCheckbox(
+                                                            visible = isEditing,
                                                             checked = item.exam.id in checkedIds,
                                                             onCheckedChange = {
                                                                 select(item.exam.id, it)
                                                             }
                                                         )
-                                                    }
-                                                    Card(
-                                                        modifier = Modifier
-                                                            .sharedBounds(
+                                                    },
+                                                    content = {
+                                                        Text(
+                                                            text = item.exam.name,
+                                                            modifier = Modifier.sharedBounds(
                                                                 sharedContentState =
-                                                                    rememberSharedContentState(
-                                                                        key = "exam-card-${item.exam.id}"
-                                                                    ),
-                                                                animatedVisibilityScope =
-                                                                    this@AnimatedContent
-                                                            )
-                                                            .combinedClickable(
-                                                                onClick = {
-                                                                    if (isEditing) {
-                                                                        select(
-                                                                            item.exam.id,
-                                                                            item.exam.id !in checkedIds
-                                                                        )
-                                                                    } else {
-                                                                        navigator.navigate(
-                                                                            Screens.Detail(
-                                                                                examId = item.exam.id
-                                                                            )
-                                                                        )
-                                                                    }
-                                                                },
-                                                                onLongClick = {
-                                                                    if (isEditing) {
-                                                                        checkedIds.clear()
-                                                                    } else {
-                                                                        haptics?.longPress()
-                                                                        checkedIds.add(item.exam.id)
-                                                                    }
-                                                                }
-                                                            )
-                                                    ) {
-                                                        ListExamRow(
-                                                            item,
-                                                            this@SharedTransitionLayout,
-                                                            this@AnimatedContent
+                                                                    rememberSharedContentState(key = "exam-name-${item.exam.id}"),
+                                                                animatedVisibilityScope = this@AnimatedContent
+                                                            ),
+                                                            style = MaterialTheme.typography.bodyLarge,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    },
+                                                    trailingContent = {
+                                                        Text(
+                                                            text = formatScoreInput(
+                                                                item.totalMark.toString()
+                                                            ),
+                                                            modifier = Modifier.sharedBounds(
+                                                                sharedContentState =
+                                                                    rememberSharedContentState(key = "exam-score-${item.exam.id}"),
+                                                                animatedVisibilityScope = this@AnimatedContent
+                                                            ),
+                                                            style = MaterialTheme.typography.bodyLarge,
+                                                            maxLines = 1
                                                         )
                                                     }
-                                                }
+                                                )
                                             }
                                         }
                                     } else {
@@ -536,6 +590,11 @@ fun History(
                                         ) {
                                             items(exams, key = { it.exam.id }) { item ->
                                                 GridExamCard(
+                                                    modifier = Modifier.animateItem(
+                                                        fadeInSpec = motionScheme.defaultEffectsSpec(),
+                                                        placementSpec = motionScheme.defaultSpatialSpec(),
+                                                        fadeOutSpec = motionScheme.defaultEffectsSpec()
+                                                    ),
                                                     item = item,
                                                     mode = mode,
                                                     isEditing = isEditing,
@@ -577,12 +636,36 @@ fun History(
 }
 
 /**
+ * The selection checkbox in a segmented list item's leading slot. It grows out of the item edge when
+ * edit mode starts and shrinks away when it ends, using the theme's expressive motion scheme
+ */
+@Composable
+private fun AnimatedSelectionCheckbox(
+    visible: Boolean,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    val motionScheme = MaterialTheme.motionScheme
+
+    AnimatedVisibility(
+        visible = visible,
+        enter = expandHorizontally(animationSpec = motionScheme.defaultSpatialSpec()) +
+                fadeIn(animationSpec = motionScheme.defaultEffectsSpec()),
+        exit = shrinkHorizontally(animationSpec = motionScheme.defaultSpatialSpec()) +
+                fadeOut(animationSpec = motionScheme.defaultEffectsSpec())
+    ) {
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+/**
  * The grid card behind the compact and standard densities: a small dashboard tile that shares its
  * bounds with the other cards and the list row during a mode transition. Selection is shown with a
  * stroke around the card, so no checkbox competes with the content
  */
 @Composable
 private fun GridExamCard(
+    modifier: Modifier = Modifier,
     item: ExamWithTotal,
     mode: HistoryViewMode,
     isEditing: Boolean,
@@ -603,7 +686,7 @@ private fun GridExamCard(
         )
 
         Card(
-            modifier = Modifier
+            modifier = modifier
                 .fillMaxWidth()
                 .sharedBounds(
                     sharedContentState = rememberSharedContentState(
@@ -641,7 +724,7 @@ private fun GridExamCard(
                             ),
                             animatedVisibilityScope = animatedVisibilityScope
                         ),
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.titleMediumEmphasized
                     )
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -655,7 +738,7 @@ private fun GridExamCard(
                                     ),
                                     animatedVisibilityScope = animatedVisibilityScope
                                 ),
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleMediumEmphasized,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -681,66 +764,10 @@ private fun GridExamCard(
                             ),
                             animatedVisibilityScope = animatedVisibilityScope
                         ),
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.titleMediumEmphasized
                     )
                 }
             }
-        }
-    }
-}
-
-/** The plain list row: name, mark and percentage across one 52dp line */
-@Composable
-private fun ListExamRow(
-    item: ExamWithTotal,
-    sharedTransitionScope: SharedTransitionScope,
-    animatedVisibilityScope: AnimatedVisibilityScope
-) {
-    with(sharedTransitionScope) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = item.exam.name,
-                modifier = Modifier
-                    .padding(start = 12.dp)
-                    .sharedBounds(
-                        sharedContentState = rememberSharedContentState(
-                            key = "exam-name-${item.exam.id}"
-                        ),
-                        animatedVisibilityScope = animatedVisibilityScope
-                    ),
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = formatScoreInput(item.totalMark.toString()),
-                modifier = Modifier
-                    .padding(horizontal = 8.dp)
-                    .sharedBounds(
-                        sharedContentState = rememberSharedContentState(
-                            key = "exam-score-${item.exam.id}"
-                        ),
-                        animatedVisibilityScope = animatedVisibilityScope
-                    ),
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1
-            )
-            Text(
-                text = formatPercent(
-                    percentage(
-                        item.totalMark,
-                        item.totalFullMark
-                    )
-                ),
-                modifier = Modifier.padding(end = 12.dp),
-                style = MaterialTheme.typography.bodyLarge
-            )
         }
     }
 }
@@ -769,6 +796,7 @@ private fun HistoryViewMode.labelRes(): Int = when (this) {
  * message that explains why the list is empty, with an optional action underneath. The picture is
  * decorative, so the message alone carries the meaning for screen readers
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun HistoryPlaceholder(
     text: String,
@@ -780,14 +808,30 @@ private fun HistoryPlaceholder(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Image(
-            painter = rememberVectorPainter(image = DynamicColorImageVectors.download()),
-            contentDescription = null,
-            modifier = Modifier
-                .fillMaxWidth(0.6f)
-                .padding(bottom = 16.dp)
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
+            // A soft Material blob behind the illustration keeps the empty state from looking flat
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.5f)
+                    .aspectRatio(1f)
+                    .clip(MaterialShapes.SoftBurst.toShape())
+                    .background(MaterialTheme.colorScheme.primaryContainer)
+            )
+            Image(
+                painter = rememberVectorPainter(image = DynamicColorImageVectors.download()),
+                contentDescription = null,
+                modifier = Modifier
+                    .fillMaxWidth(0.6f)
+                    .padding(bottom = 16.dp)
+            )
+        }
+        Text(
+            text = text,
+            style = MaterialTheme.typography.headlineSmallEmphasized
         )
-        Text(text = text)
         action()
     }
 }

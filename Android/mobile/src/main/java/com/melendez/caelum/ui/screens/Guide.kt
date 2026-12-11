@@ -1,5 +1,7 @@
 package com.melendez.caelum.ui.screens
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,9 +26,11 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -38,20 +42,22 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.melendez.caelum.R
 import com.melendez.caelum.ui.components.Haptics.select
+import com.melendez.caelum.ui.components.Haptics.tap
 import com.melendez.caelum.ui.components.generalsets.RegionField
 import com.melendez.caelum.ui.components.generalsets.SubjectSelector
 import com.melendez.caelum.ui.components.rememberEnabledHaptics
 import com.melendez.caelum.ui.navigation.Navigator
+import com.melendez.caelum.ui.screens.settings.LlmProviderEditor
 import com.melendez.caelum.util.llm.StudentGrade
 import com.melendez.caelum.util.settings.Identity
 import com.melendez.caelum.util.settings.PreferenceUtil
@@ -65,8 +71,10 @@ fun Guide(navigator: Navigator) {
     val selectedSubjects = remember { mutableStateOf(setOf<String>()) }
     val preferenceUtil: PreferenceUtil = viewModel()
 
-    val pagerState = rememberPagerState { 4 }
+    val pagerState = rememberPagerState { 5 }
     val coroutineScope = rememberCoroutineScope()
+    val haptics = rememberEnabledHaptics()
+    var showEditor by rememberSaveable { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -78,8 +86,7 @@ fun Guide(navigator: Navigator) {
 
         Text(
             text = stringResource(R.string.onboarding_welcome),
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.headlineMediumEmphasized,
             textAlign = TextAlign.Center
         )
 
@@ -106,25 +113,23 @@ fun Guide(navigator: Navigator) {
             when (page) {
                 0 -> IdentitySelection(
                     selected = selectedIdentity,
-                    onIdentitySelected = { identity ->
-                        selectedIdentity = identity
-                    }
+                    onIdentitySelected = { identity -> selectedIdentity = identity }
                 )
 
-                1 -> RegionSelection { selectedRegion ->
-                    region = selectedRegion
-                }
+                1 -> RegionSelection { selectedRegion -> region = selectedRegion }
 
                 2 -> SubjectSelection(selectedSubjects)
 
                 3 -> GradeSelection(selected = selectedGrade) { selectedGrade = it }
+
+                4 -> AiAssistantIntro(onAddProvider = { showEditor = true })
             }
         }
 
-        // 页面指示器
+        // Page indicator
         PagerIndicator(
             currentPage = pagerState.currentPage,
-            pageCount = 4,
+            pageCount = 5,
             modifier = Modifier.padding(16.dp)
         )
 
@@ -136,6 +141,7 @@ fun Guide(navigator: Navigator) {
         ) {
             TextButton(
                 onClick = {
+                    haptics?.tap()
                     if (pagerState.currentPage > 0) {
                         coroutineScope.launch {
                             pagerState.animateScrollToPage(pagerState.currentPage - 1)
@@ -163,7 +169,8 @@ fun Guide(navigator: Navigator) {
 
             Button(
                 onClick = {
-                    if (pagerState.currentPage < 3) {
+                    haptics?.tap()
+                    if (pagerState.currentPage < 4) {
                         coroutineScope.launch {
                             pagerState.animateScrollToPage(pagerState.currentPage + 1)
                         }
@@ -182,12 +189,16 @@ fun Guide(navigator: Navigator) {
                 }
             ) {
                 Text(
-                    text = if (pagerState.currentPage == 3) stringResource(R.string.get_started) else stringResource(
+                    text = if (pagerState.currentPage == 4) stringResource(R.string.get_started) else stringResource(
                         R.string.next
                     )
                 )
             }
         }
+    }
+
+    if (showEditor) {
+        LlmProviderEditor(onDismiss = { showEditor = false })
     }
 }
 
@@ -197,6 +208,8 @@ fun PagerIndicator(
     pageCount: Int,
     modifier: Modifier = Modifier
 ) {
+    val motionScheme = MaterialTheme.motionScheme
+
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -204,16 +217,26 @@ fun PagerIndicator(
         horizontalArrangement = Arrangement.Center
     ) {
         repeat(pageCount) { iteration ->
-            val color = if (currentPage == iteration) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
-            }
+            val isSelected = currentPage == iteration
+            val width by animateDpAsState(
+                targetValue = if (isSelected) 24.dp else 10.dp,
+                animationSpec = motionScheme.defaultSpatialSpec(),
+                label = "Pager indicator width"
+            )
+            val color by animateColorAsState(
+                targetValue = if (isSelected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
+                },
+                animationSpec = motionScheme.defaultEffectsSpec(),
+                label = "Pager indicator colour"
+            )
 
             Box(
                 modifier = Modifier
                     .padding(4.dp)
-                    .size(10.dp)
+                    .size(width = width, height = 10.dp)
                     .background(color = color, shape = CircleShape)
             )
         }
@@ -417,6 +440,38 @@ fun GradeSelection(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+fun AiAssistantIntro(onAddProvider: () -> Unit) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(8.dp),
+        shape = RoundedCornerShape(16.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            Text(
+                text = stringResource(R.string.llm_intro_title),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+            Text(
+                text = stringResource(R.string.llm_intro_desc),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(bottom = 16.dp)
+            )
+            FilledTonalButton(onClick = onAddProvider) {
+                Text(text = stringResource(R.string.llm_add_provider))
             }
         }
     }

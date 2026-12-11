@@ -1,10 +1,8 @@
 package com.melendez.caelum.util.llm
 
-import com.melendez.caelum.data.entity.Settings
-
-/** Settings source backed by a mutable value, for service tests. */
-class FakeConfigSource(var settings: Settings) : LlmConfigSource {
-    override suspend fun currentSettings(): Settings = settings
+/** Provider configuration source backed by a mutable value, for service tests. */
+class FakeConfigSource(var config: LlmProviderConfig?) : LlmConfigSource {
+    override suspend fun currentConfig(): LlmProviderConfig? = config
 }
 
 /** In-memory secret store, equivalent to the desktop tests' InMemorySecretStore. */
@@ -32,14 +30,17 @@ class FakeStrings : LlmStrings {
         get(resId).replace("%1\$s", args.firstOrNull().toString())
 }
 
-/** Captures the arguments of the last completion request. */
+/** Captures the arguments of the last completion or model-list request. */
 class RecordingLlmClient : OpenAiCompatibleLlmClient() {
     var result: LlmResult = LlmResult.success("ok")
+    var modelsResult: LlmModelsResult = LlmModelsResult.success(listOf("model-a", "model-b"))
     var capturedMessages: List<LlmMessage> = emptyList()
     var capturedStream: Boolean = true
     var capturedMaxTokens: Int = 2048
     var capturedBaseUrl: String = ""
     var capturedModel: String = ""
+    var capturedModelsBaseUrl: String = ""
+    var capturedModelsApiKey: String = ""
 
     override suspend fun complete(
         baseUrl: String,
@@ -64,5 +65,11 @@ class RecordingLlmClient : OpenAiCompatibleLlmClient() {
         capturedModel = model
         capturedStream = false
         return result
+    }
+
+    override suspend fun listModels(baseUrl: String, apiKey: String): LlmModelsResult {
+        capturedModelsBaseUrl = baseUrl
+        capturedModelsApiKey = apiKey
+        return modelsResult
     }
 }

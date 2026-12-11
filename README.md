@@ -98,7 +98,7 @@ npm run build    # produce the static output
 
 ```
 Caelum/
-├── Android/      Kotlin + Jetpack Compose app (mobile and wear modules)
+├── Android/      Kotlin + Jetpack Compose app (mobile module)
 ├── HarmonyOS/    ArkTS app for DevEco Studio
 ├── Winui3/       WinUI 3 desktop app, its Core library and the xUnit tests
 ├── Web/          Marketing site and privacy policy

@@ -63,7 +63,7 @@ class ExamContextBuilderTest {
         assertTrue(context.contains("Subject averages"))
         assertTrue(context.contains("Chinese: 85/100"))
         assertTrue(context.contains("Recent exams"))
-        assertTrue(context.contains("Midterm"))
+        assertTrue(context.contains("\"Midterm\""))
     }
 
     @Test
@@ -76,7 +76,7 @@ class ExamContextBuilderTest {
         )
 
         assertTrue(context.contains("Current exam"))
-        assertTrue(context.contains("Midterm"))
+        assertTrue(context.contains("\"Midterm\""))
         assertTrue(context.contains("Total score: 170/200 (85%)"))
         assertTrue(context.contains("Rank: 1"))
         assertTrue(context.contains("Chinese: 90/100 (90%)"))

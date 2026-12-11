@@ -1,7 +1,6 @@
 package com.melendez.caelum.util.llm
 
 import com.melendez.caelum.R
-import com.melendez.caelum.data.entity.Settings
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -10,56 +9,53 @@ import org.junit.Test
 
 class LlmServiceTest {
 
-    private fun configuredSettings() = Settings(
-        llmProviderValue = LlmProviderOption.LONG_CAT.value,
-        llmBaseUrl = "https://api.longcat.chat/openai",
-        llmModel = "LongCat-2.5"
-    )
+    private fun configured() =
+        LlmProviderConfig("https://api.example.com", "model-a", "secret")
 
     @Test
-    fun isConfiguredRequiresProviderKeyBaseUrlAndModel() = runBlocking {
-        val secrets = InMemorySecretStore()
-        val config = FakeConfigSource(configuredSettings())
-        val service = LlmService(config, secrets, FakeStrings(), RecordingLlmClient())
+    fun isConfiguredRequiresBaseUrlModelAndKey() = runBlocking {
+        val config = FakeConfigSource(configured())
+        val service = LlmService(config, FakeStrings(), RecordingLlmClient())
 
-        assertFalse(service.isConfigured())
-
-        secrets.write(LlmService.API_KEY_SLOT, "secret")
         assertTrue(service.isConfigured())
 
-        config.settings = config.settings.copy(llmProviderValue = LlmProviderOption.NONE.value)
+        config.config = LlmProviderConfig("https://api.example.com", "model-a", "")
+        assertFalse(service.isConfigured())
+
+        config.config = LlmProviderConfig("https://api.example.com", "", "secret")
+        assertFalse(service.isConfigured())
+
+        config.config = null
         assertFalse(service.isConfigured())
     }
 
     @Test
-    fun presetsAreUsedWhenStoredUrlAndModelAreBlank() = runBlocking {
-        val secrets = InMemorySecretStore()
-        secrets.write(LlmService.API_KEY_SLOT, "secret")
-        val config = FakeConfigSource(
-            Settings(
-                llmProviderValue = LlmProviderOption.LONG_CAT.value,
-                llmBaseUrl = "",
-                llmModel = ""
-            )
-        )
+    fun completeUsesTheActiveProvider() = runBlocking {
         val client = RecordingLlmClient()
-        val service = LlmService(config, secrets, FakeStrings(), client)
+        val service = LlmService(FakeConfigSource(configured()), FakeStrings(), client)
 
         val result = service.complete(listOf(LlmMessage.user("hi")))
 
         assertTrue(result.isSuccess)
-        assertEquals("https://api.longcat.chat/openai", client.capturedBaseUrl)
-        assertEquals("LongCat-2.5", client.capturedModel)
+        assertEquals("https://api.example.com", client.capturedBaseUrl)
+        assertEquals("model-a", client.capturedModel)
+    }
+
+    @Test
+    fun completeFailsWhenNothingIsConfigured() = runBlocking {
+        val service = LlmService(FakeConfigSource(null), FakeStrings(), RecordingLlmClient())
+
+        val result = service.complete(listOf(LlmMessage.user("hi")))
+
+        assertFalse(result.isSuccess)
+        assertEquals(LlmErrorKind.NOT_CONFIGURED, result.errorKind)
     }
 
     @Test
     fun completePrependsSystemPromptAndTrimsHistory() = runBlocking {
-        val secrets = InMemorySecretStore()
-        secrets.write(LlmService.API_KEY_SLOT, "secret")
-        val config = FakeConfigSource(configuredSettings())
-        val strings = FakeStrings().apply { put(R.string.llm_system_prompt, "SYSTEM") }
         val client = RecordingLlmClient()
-        val service = LlmService(config, secrets, strings, client)
+        val strings = FakeStrings().apply { put(R.string.llm_system_prompt, "SYSTEM") }
+        val service = LlmService(FakeConfigSource(configured()), strings, client)
 
         val history = (1..30).map { LlmMessage.user("m$it") }
         service.complete(history, context = "EXAM DATA")
@@ -75,15 +71,8 @@ class LlmServiceTest {
 
     @Test
     fun completeSkipsSystemPromptAfterFirstRequest() = runBlocking {
-        val secrets = InMemorySecretStore()
-        secrets.write(LlmService.API_KEY_SLOT, "secret")
         val client = RecordingLlmClient()
-        val service = LlmService(
-            FakeConfigSource(configuredSettings()),
-            secrets,
-            FakeStrings(),
-            client
-        )
+        val service = LlmService(FakeConfigSource(configured()), FakeStrings(), client)
 
         service.complete(listOf(LlmMessage.user("hi")), includeSystemPrompt = false)
 
@@ -91,17 +80,33 @@ class LlmServiceTest {
     }
 
     @Test
+    fun listModelsDelegatesToTheClient() = runBlocking {
+        val client = RecordingLlmClient()
+        val service = LlmService(FakeConfigSource(null), FakeStrings(), client)
+
+        val result = service.listModels("https://api.example.com", "secret")
+
+        assertTrue(result.isSuccess)
+        assertEquals(listOf("model-a", "model-b"), result.models)
+        assertEquals("https://api.example.com", client.capturedModelsBaseUrl)
+        assertEquals("secret", client.capturedModelsApiKey)
+    }
+
+    @Test
+    fun listModelsRequiresEndpointAndKey() = runBlocking {
+        val service = LlmService(FakeConfigSource(null), FakeStrings(), RecordingLlmClient())
+
+        val result = service.listModels(" ", "secret")
+
+        assertFalse(result.isSuccess)
+        assertEquals(LlmErrorKind.NOT_CONFIGURED, result.errorKind)
+    }
+
+    @Test
     fun generateTitleUsesNonStreamingRequestAndReturnsTitle() = runBlocking {
-        val secrets = InMemorySecretStore()
-        secrets.write(LlmService.API_KEY_SLOT, "secret")
-        val strings = FakeStrings().apply { put(R.string.llm_title_prompt, "Title of: %1\$s") }
         val client = RecordingLlmClient().apply { result = LlmResult.success("My title") }
-        val service = LlmService(
-            FakeConfigSource(configuredSettings()),
-            secrets,
-            strings,
-            client
-        )
+        val strings = FakeStrings().apply { put(R.string.llm_title_prompt, "Title of: %1\$s") }
+        val service = LlmService(FakeConfigSource(configured()), strings, client)
 
         val title = service.generateTitle("first message")
 
@@ -114,26 +119,10 @@ class LlmServiceTest {
     @Test
     fun generateTitleIsEmptyWhenNotConfigured() = runBlocking {
         val service = LlmService(
-            FakeConfigSource(Settings()),
-            InMemorySecretStore(),
+            FakeConfigSource(null),
             FakeStrings(),
             RecordingLlmClient()
         )
         assertEquals("", service.generateTitle("hello"))
-    }
-
-    @Test
-    fun setApiKeyStoresAndClearsTheKey() {
-        val secrets = InMemorySecretStore()
-        val service = LlmService(
-            FakeConfigSource(configuredSettings()),
-            secrets,
-            FakeStrings(),
-            RecordingLlmClient()
-        )
-        service.setApiKey("  abc  ")
-        assertEquals("abc", secrets.read(LlmService.API_KEY_SLOT))
-        service.setApiKey("   ")
-        assertEquals(null, secrets.read(LlmService.API_KEY_SLOT))
     }
 }

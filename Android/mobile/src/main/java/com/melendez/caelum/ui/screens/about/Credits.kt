@@ -64,14 +64,13 @@ private fun Credits_Content(modifier: Modifier = Modifier) {
         // AndroidX 依赖
         Dependency("AndroidX Core", Apache, "https://github.com/androidx/androidx"),
         Dependency("Coil Compose", Apache, "https://github.com/coil-kt/coil"),
-        Dependency("Volley", Apache, "https://github.com/google/volley"),
         Dependency(
             "Material Icons Extended",
             Apache,
             "https://mvnrepository.com/artifact/androidx.compose.material/material-icons-extended"
         ),
         Dependency(
-            "Navigation Compose",
+            "Navigation 3",
             Apache,
             "https://github.com/androidx/androidx"
         ),
@@ -91,11 +90,6 @@ private fun Credits_Content(modifier: Modifier = Modifier) {
             "Google Play Services Auth",
             Apache,
             "https://github.com/google/google-api-java-client"
-        ),
-        Dependency(
-            "FirebaseUI Auth",
-            Apache,
-            "https://github.com/firebase/FirebaseUI-Android"
         ),
         Dependency(
             "Firebase Messaging",
@@ -153,11 +147,6 @@ private fun Credits_Content(modifier: Modifier = Modifier) {
             Apache,
             "https://github.com/androidx/androidx"
         ),
-        Dependency(
-            "Compose Runtime LiveData",
-            Apache,
-            "https://github.com/androidx/androidx"
-        ),
 
         // Room
         Dependency("Room Runtime", Apache, "https://github.com/androidx/androidx"),
@@ -176,11 +165,6 @@ private fun Credits_Content(modifier: Modifier = Modifier) {
         ),
 
         // Accompanist
-        Dependency(
-            "Accompanist SwipeRefresh",
-            Apache,
-            "https://github.com/google/accompanist"
-        ),
         Dependency(
             "Accompanist Pager Indicators",
             Apache,

@@ -321,13 +321,21 @@ class ProphetsViewModel(
     private suspend fun buildContext(): String {
         val settings = deps.settingsRepository.currentSettings() ?: Settings()
         val exams = deps.examRepository.exams.first()
-        val stats = deps.examRepository.getSubjectStats(currentExamId).first()
+        // The global summary covers every exam, so its subject averages must too; the per-exam
+        // comparison deliberately excludes the exam it describes so the two are not mixed up.
+        val globalStats = deps.examRepository.getAllSubjectStats().first()
         val parts = mutableListOf(
-            ExamContextBuilder.buildGlobal(settings, exams, stats, deps.strings)
+            ExamContextBuilder.buildGlobal(settings, exams, globalStats, deps.strings)
         )
         if (currentExamId != 0L) {
+            val historicalStats = deps.examRepository.getSubjectStats(currentExamId).first()
             deps.examRepository.getExamWithScores(currentExamId).first()?.let { detail ->
-                parts += ExamContextBuilder.buildExam(detail, exams, stats, deps.strings)
+                parts += ExamContextBuilder.buildExam(
+                    detail,
+                    exams,
+                    historicalStats,
+                    deps.strings
+                )
             }
         }
         return parts.joinToString("\n\n")
