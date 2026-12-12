@@ -49,7 +49,7 @@ class AppOpenAdManager(private val application: Application) : DefaultLifecycleO
             object : AppOpenAd.AppOpenAdLoadCallback() {
 
                 override fun onAdLoaded(ad: AppOpenAd) {
-                    Log.d(TAG, "App Open广告加载成功")
+                    Log.d(TAG, "App Open ad loaded successfully")
                     appOpenAd = ad
                     isLoadingAd = false
                     loadTime = Date().time
@@ -57,7 +57,7 @@ class AppOpenAdManager(private val application: Application) : DefaultLifecycleO
                 }
 
                 override fun onAdFailedToLoad(loadAdError: LoadAdError) {
-                    Log.d(TAG, "App Open广告加载失败: ${loadAdError.message}")
+                    Log.d(TAG, "App Open ad failed to load: ${loadAdError.message}")
                     isLoadingAd = false
                 }
             }
@@ -86,21 +86,21 @@ class AppOpenAdManager(private val application: Application) : DefaultLifecycleO
     private fun setupFullScreenContentCallback() {
         fullScreenContentCallback = object : FullScreenContentCallback() {
             override fun onAdDismissedFullScreenContent() {
-                Log.d(TAG, "广告被关闭")
+                Log.d(TAG, "Ad dismissed")
                 appOpenAd = null
                 isShowingAd = false
                 loadAd(application)
             }
 
             override fun onAdFailedToShowFullScreenContent(adError: AdError) {
-                Log.d(TAG, "广告展示失败: ${adError.message}")
+                Log.d(TAG, "Ad failed to show: ${adError.message}")
                 appOpenAd = null
                 isShowingAd = false
                 loadAd(application)
             }
 
             override fun onAdShowedFullScreenContent() {
-                Log.d(TAG, "广告正在展示")
+                Log.d(TAG, "Ad is showing")
                 isShowingAd = true
             }
         }

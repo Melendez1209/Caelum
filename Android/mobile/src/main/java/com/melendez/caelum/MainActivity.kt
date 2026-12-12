@@ -108,12 +108,12 @@ class MainActivity : AppCompatActivity() {
         try {
             FirebaseMessaging.getInstance().token.addOnCompleteListener(OnCompleteListener { task ->
                 if (!task.isSuccessful) {
-                    Log.w(TAG, "获取 FCM 令牌失败", task.exception)
+                    Log.w(TAG, "Failed to retrieve FCM token", task.exception)
                     return@OnCompleteListener
                 }
                 // Get a new token
                 val token = task.result
-                Log.d(TAG, "FCM 令牌: $token")
+                Log.d(TAG, "FCM token: $token")
                 // TODO: Send the token to the back-end server
             })
         } catch (_: IllegalStateException) {

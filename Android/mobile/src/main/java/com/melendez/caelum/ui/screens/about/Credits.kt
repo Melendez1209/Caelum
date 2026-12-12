@@ -59,9 +59,9 @@ fun Credits(navigator: Navigator) {
 private fun Credits_Content(modifier: Modifier = Modifier) {
     val context = LocalContext.current
 
-    // 所有依赖项列表，按类别分组
+    // List of all dependencies, grouped by category
     val dependencies = listOf(
-        // AndroidX 依赖
+        // AndroidX dependencies
         Dependency("AndroidX Core", Apache, "https://github.com/androidx/androidx"),
         Dependency("Coil Compose", Apache, "https://github.com/coil-kt/coil"),
         Dependency(
