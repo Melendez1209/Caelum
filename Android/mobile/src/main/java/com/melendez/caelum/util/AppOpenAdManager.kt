@@ -30,7 +30,7 @@ class AppOpenAdManager(private val application: Application) : DefaultLifecycleO
 
     init {
         application.registerActivityLifecycleCallbacks(this)
-        ProcessLifecycleOwner.Companion.get().lifecycle.addObserver(this)
+        ProcessLifecycleOwner.get().lifecycle.addObserver(this)
     }
 
     /**
