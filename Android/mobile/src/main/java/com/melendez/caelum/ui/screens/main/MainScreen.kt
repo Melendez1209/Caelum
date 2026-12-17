@@ -68,6 +68,7 @@ import com.melendez.caelum.ui.components.Haptics.tap
 import com.melendez.caelum.ui.components.Haptics.toggle
 import com.melendez.caelum.ui.components.LocalActivity
 import com.melendez.caelum.ui.components.LocalScreenType
+import com.melendez.caelum.ui.components.SecureScreen
 import com.melendez.caelum.ui.components.ShareOptionsSheet
 import com.melendez.caelum.ui.components.rememberEnabledHaptics
 import com.melendez.caelum.ui.navigation.Navigator
@@ -134,6 +135,8 @@ fun MainScreen(navigator: Navigator) {
 
     // The history tab lives inside the main scaffold, so its gate is applied where the tab renders
     val historyProtected = settings?.biometricLockEnabled == true &&
+            ProtectedScreen.HISTORY in (settings?.protectedScreens ?: "").toProtectedScreenSet()
+    val historySecure = settings?.secureFlagEnabled == true &&
             ProtectedScreen.HISTORY in (settings?.protectedScreens ?: "").toProtectedScreenSet()
 
     val exams by remember { viewModel.exams }
@@ -284,6 +287,7 @@ fun MainScreen(navigator: Navigator) {
             hasUnfavourite = hasUnfavourite,
             onToggleFavorites = onToggleFavorites,
             historyProtected = historyProtected,
+            historySecure = historySecure,
             onRequestPrint = onRequestPrint
         )
 
@@ -305,6 +309,7 @@ fun MainScreen(navigator: Navigator) {
             hasUnfavourite = hasUnfavourite,
             onToggleFavorites = onToggleFavorites,
             historyProtected = historyProtected,
+            historySecure = historySecure,
             onRequestPrint = onRequestPrint
         )
 
@@ -326,6 +331,7 @@ fun MainScreen(navigator: Navigator) {
             hasUnfavourite = hasUnfavourite,
             onToggleFavorites = onToggleFavorites,
             historyProtected = historyProtected,
+            historySecure = historySecure,
             onRequestPrint = onRequestPrint
         )
     }
@@ -346,6 +352,7 @@ fun Main_Compact(
     hasUnfavourite: Boolean,
     onToggleFavorites: (Boolean) -> Unit,
     historyProtected: Boolean,
+    historySecure: Boolean,
     onRequestPrint: () -> Unit
 ) {
 
@@ -517,15 +524,17 @@ fun Main_Compact(
         ) { screen ->
             when (screen) {
                 Screens.Home -> Home(paddingValues = paddings)
-                Screens.History -> AppLockGate(
-                    biometricLockEnabled = historyProtected,
-                    onCancel = { navigator.goBack() },
-                ) {
-                    History(
-                        paddingValues = paddings,
-                        navigator = navigator,
-                        checkedIds = checkedIds
-                    )
+                Screens.History -> SecureScreen(enabled = historySecure) {
+                    AppLockGate(
+                        biometricLockEnabled = historyProtected,
+                        onCancel = { navigator.goBack() },
+                    ) {
+                        History(
+                            paddingValues = paddings,
+                            navigator = navigator,
+                            checkedIds = checkedIds
+                        )
+                    }
                 }
 
                 Screens.Prophets -> Prophets(
@@ -560,6 +569,7 @@ fun Main_Medium(
     hasUnfavourite: Boolean,
     onToggleFavorites: (Boolean) -> Unit,
     historyProtected: Boolean,
+    historySecure: Boolean,
     onRequestPrint: () -> Unit
 ) {
 
@@ -768,15 +778,17 @@ fun Main_Medium(
                 ) { screen ->
                     when (screen) {
                         Screens.Home -> Home(paddingValues = paddings)
-                        Screens.History -> AppLockGate(
-                            biometricLockEnabled = historyProtected,
-                            onCancel = { navigator.goBack() },
-                        ) {
-                            History(
-                                paddingValues = paddings,
-                                navigator = navigator,
-                                checkedIds = checkedIds
-                            )
+                        Screens.History -> SecureScreen(enabled = historySecure) {
+                            AppLockGate(
+                                biometricLockEnabled = historyProtected,
+                                onCancel = { navigator.goBack() },
+                            ) {
+                                History(
+                                    paddingValues = paddings,
+                                    navigator = navigator,
+                                    checkedIds = checkedIds
+                                )
+                            }
                         }
 
                         Screens.Prophets -> Prophets(
@@ -813,6 +825,7 @@ fun Main_Expanded(
     hasUnfavourite: Boolean,
     onToggleFavorites: (Boolean) -> Unit,
     historyProtected: Boolean,
+    historySecure: Boolean,
     onRequestPrint: () -> Unit
 ) {
 
@@ -995,15 +1008,17 @@ fun Main_Expanded(
                 ) { screen ->
                     when (screen) {
                         Screens.Home -> Home(paddingValues = paddings)
-                        Screens.History -> AppLockGate(
-                            biometricLockEnabled = historyProtected,
-                            onCancel = { navigator.goBack() },
-                        ) {
-                            History(
-                                paddingValues = paddings,
-                                navigator = navigator,
-                                checkedIds = checkedIds
-                            )
+                        Screens.History -> SecureScreen(enabled = historySecure) {
+                            AppLockGate(
+                                biometricLockEnabled = historyProtected,
+                                onCancel = { navigator.goBack() },
+                            ) {
+                                History(
+                                    paddingValues = paddings,
+                                    navigator = navigator,
+                                    checkedIds = checkedIds
+                                )
+                            }
                         }
 
                         Screens.Prophets -> Prophets(

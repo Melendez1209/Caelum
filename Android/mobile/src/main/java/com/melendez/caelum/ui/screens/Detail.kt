@@ -1,7 +1,6 @@
 package com.melendez.caelum.ui.screens
 
 import android.annotation.SuppressLint
-import android.view.WindowManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,7 +43,6 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -142,14 +140,7 @@ fun Detail(navigator: Navigator, examId: Long = 0L) {
     val preferenceUtil: PreferenceUtil = viewModel()
     val settings by preferenceUtil.settings.collectAsStateWithLifecycle(initialValue = null)
 
-    // Block screenshots and recent-app previews while this protected exam is on screen
     val activity = LocalActivity.current
-    DisposableEffect(settings?.secureFlagEnabled) {
-        if (settings?.secureFlagEnabled == true) {
-            activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        }
-        onDispose { activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
-    }
 
     val verifyTitle = stringResource(R.string.privacy_verify_title)
     val verifySubtitle = stringResource(R.string.privacy_verify_subtitle)

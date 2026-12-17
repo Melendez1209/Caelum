@@ -40,6 +40,7 @@ import com.melendez.caelum.ui.components.LocalHapticsEnabled
 import com.melendez.caelum.ui.components.LocalPaletteStyleIndex
 import com.melendez.caelum.ui.components.LocalScreenType
 import com.melendez.caelum.ui.components.LocalSeedColor
+import com.melendez.caelum.ui.components.SecureScreen
 import com.melendez.caelum.ui.components.rememberEnabledHaptics
 import com.melendez.caelum.ui.navigation.BackDirection
 import com.melendez.caelum.ui.navigation.LocalCurrentSceneKey
@@ -257,18 +258,32 @@ class MainActivity : AppCompatActivity() {
                                     entry<Screens.About> { About(navigator = navigator) }
                                     entry<Screens.Signin> { Signin(navigator = navigator) }
                                     entry<Screens.Detail> { key ->
-                                        AppLockGate(
-                                            biometricLockEnabled = biometricLockEnabled &&
+                                        SecureScreen(
+                                            enabled = settings.secureFlagEnabled &&
                                                     ProtectedScreen.DETAIL in protectedScreens,
-                                            onCancel = { navigator.goBack() },
-                                        ) { Detail(navigator = navigator, examId = key.examId) }
+                                        ) {
+                                            AppLockGate(
+                                                biometricLockEnabled = biometricLockEnabled &&
+                                                        ProtectedScreen.DETAIL in protectedScreens,
+                                                onCancel = { navigator.goBack() },
+                                            ) {
+                                                Detail(navigator = navigator, examId = key.examId)
+                                            }
+                                        }
                                     }
                                     entry<Screens.Prophets> { key ->
-                                        AppLockGate(
-                                            biometricLockEnabled = biometricLockEnabled &&
+                                        SecureScreen(
+                                            enabled = settings.secureFlagEnabled &&
                                                     ProtectedScreen.PROPHETS in protectedScreens,
-                                            onCancel = { navigator.goBack() },
-                                        ) { Prophets(navigator = navigator, examId = key.examId) }
+                                        ) {
+                                            AppLockGate(
+                                                biometricLockEnabled = biometricLockEnabled &&
+                                                        ProtectedScreen.PROPHETS in protectedScreens,
+                                                onCancel = { navigator.goBack() },
+                                            ) {
+                                                Prophets(navigator = navigator, examId = key.examId)
+                                            }
+                                        }
                                     }
                                     entry<Screens.LlmSettings> { LlmSettings(navigator = navigator) }
                                     entry<Screens.Privacy> { Privacy(navigator = navigator) }
