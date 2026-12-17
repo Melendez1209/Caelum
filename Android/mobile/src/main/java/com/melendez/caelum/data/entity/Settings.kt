@@ -30,6 +30,8 @@ data class Settings(
     // them, and require verification before sharing marks
     val biometricLockEnabled: Boolean = false,
     val protectedScreens: String = "detail",
+    // Minutes the app may stay in the background before the biometric gate asks again
+    val lockTimeoutMinutes: Int = 15,
     val secureFlagEnabled: Boolean = false,
     val shareAuthRequired: Boolean = false
 )

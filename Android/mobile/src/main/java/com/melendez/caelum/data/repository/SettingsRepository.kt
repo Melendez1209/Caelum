@@ -88,6 +88,10 @@ class SettingsRepository(private val settingsDao: SettingsDao) {
         settingsDao.updateProtectedScreens(screens)
     }
 
+    suspend fun updateLockTimeout(minutes: Int) {
+        settingsDao.updateLockTimeout(minutes)
+    }
+
     suspend fun updateSecureFlag(enabled: Boolean) {
         settingsDao.updateSecureFlag(enabled)
     }

@@ -8,12 +8,16 @@ import androidx.compose.runtime.setValue
 /**
  * Process-wide record of whether the user has already passed the biometric gate since launch.
  * Held in memory only: killing the process starts a fresh gate. An unlock expires after
- * [LOCK_TIMEOUT_MS], and [invalidate] clears it as soon as the screen is locked.
+ * [lockTimeoutMs], and [invalidate] clears it as soon as the screen is locked.
  */
 object AppLockState {
 
-    /** How long an unlock survives while the app stays in the background. */
-    const val LOCK_TIMEOUT_MS = 15L * 60L * 1000L
+    /** Timeout used until the stored setting has been read. */
+    const val DEFAULT_LOCK_TIMEOUT_MS = 15L * 60L * 1000L
+
+    /** Currently configured timeout, kept in sync with the settings by the activity. */
+    @Volatile
+    var lockTimeoutMs: Long = DEFAULT_LOCK_TIMEOUT_MS
 
     var unlocked by mutableStateOf(false)
         private set
@@ -33,5 +37,5 @@ object AppLockState {
 
     /** Whether the current unlock is still valid, including its age. */
     fun isUnlocked(): Boolean =
-        unlocked && SystemClock.elapsedRealtime() - unlockedAtElapsed <= LOCK_TIMEOUT_MS
+        unlocked && SystemClock.elapsedRealtime() - unlockedAtElapsed <= lockTimeoutMs
 }

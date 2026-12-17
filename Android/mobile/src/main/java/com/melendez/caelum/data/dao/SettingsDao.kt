@@ -71,6 +71,9 @@ interface SettingsDao {
     @Query("UPDATE settings SET protectedScreens = :screens WHERE id = 1")
     suspend fun updateProtectedScreens(screens: String)
 
+    @Query("UPDATE settings SET lockTimeoutMinutes = :minutes WHERE id = 1")
+    suspend fun updateLockTimeout(minutes: Int)
+
     @Query("UPDATE settings SET secureFlagEnabled = :enabled WHERE id = 1")
     suspend fun updateSecureFlag(enabled: Boolean)
 

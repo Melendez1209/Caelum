@@ -183,6 +183,12 @@ class PreferenceUtil(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setLockTimeoutMinutes(minutes: Int) {
+        viewModelScope.launch {
+            repository.updateLockTimeout(minutes)
+        }
+    }
+
     fun setSecureFlagEnabled(enabled: Boolean) {
         viewModelScope.launch {
             repository.updateSecureFlag(enabled)

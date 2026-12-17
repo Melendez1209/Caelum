@@ -145,6 +145,10 @@
     <string name="privacy_biometric">生物辨識鎖定</string>
     <string name="privacy_biometric_desc">選擇需要驗證的頁面</string>
     <string name="privacy_biometric_enable">啟用生物辨識鎖定</string>
+    <string name="privacy_lock_timeout">自動鎖定時間</string>
+    <string name="privacy_lock_timeout_desc">應用程式在後台停留超過所選時間後需要重新驗證</string>
+    <string name="privacy_timeout_minutes">%1$d 分鐘</string>
+    <plurals name="privacy_timeout_hours"><item quantity="other">%1$d 小時</item></plurals>
     <string name="privacy_pages">受保護頁面</string>
     <string name="privacy_page_detail">考試詳情</string>
     <string name="privacy_page_history">歷史記錄</string>

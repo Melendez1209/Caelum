@@ -145,6 +145,13 @@
     <string name="privacy_biometric">Biometric lock</string>
     <string name="privacy_biometric_desc">Choose which screens require verification</string>
     <string name="privacy_biometric_enable">Enable biometric lock</string>
+    <string name="privacy_lock_timeout">Auto-lock after</string>
+    <string name="privacy_lock_timeout_desc">Re-verify after the app stays in the background</string>
+    <string name="privacy_timeout_minutes">%1$d minutes</string>
+    <plurals name="privacy_timeout_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
     <string name="privacy_pages">Protected screens</string>
     <string name="privacy_page_detail">Exam details</string>
     <string name="privacy_page_history">History</string>

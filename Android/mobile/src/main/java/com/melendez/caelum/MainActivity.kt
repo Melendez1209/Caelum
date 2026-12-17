@@ -17,6 +17,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -70,6 +71,7 @@ import com.melendez.caelum.ui.screens.settings.appearance.Appearance
 import com.melendez.caelum.ui.screens.settings.appearance.Language
 import com.melendez.caelum.ui.theme.CaelumTheme
 import com.melendez.caelum.ui.theme.DEFAULT_SEED_COLOR
+import com.melendez.caelum.util.biometric.AppLockState
 import com.melendez.caelum.util.biometric.ProtectedScreen
 import com.melendez.caelum.util.biometric.toProtectedScreenSet
 import com.melendez.caelum.util.getUnifiedSizeClass
@@ -177,6 +179,11 @@ class MainActivity : AppCompatActivity() {
                         if (settings != null) {
                             val biometricLockEnabled = settings.biometricLockEnabled
                             val protectedScreens = settings.protectedScreens.toProtectedScreenSet()
+                            // The background observer reads the timeout outside composition
+                            LaunchedEffect(settings.lockTimeoutMinutes) {
+                                AppLockState.lockTimeoutMs =
+                                    settings.lockTimeoutMinutes * 60L * 1000L
+                            }
                             val topLevelRoutes = remember {
                                 setOf(
                                     Screens.Main,

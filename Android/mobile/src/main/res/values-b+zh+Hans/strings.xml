@@ -145,6 +145,10 @@
     <string name="privacy_biometric">生物识别锁定</string>
     <string name="privacy_biometric_desc">选择需要验证的页面</string>
     <string name="privacy_biometric_enable">启用生物识别锁定</string>
+    <string name="privacy_lock_timeout">自动锁定时间</string>
+    <string name="privacy_lock_timeout_desc">应用在后台停留超过所选时间后需要重新验证</string>
+    <string name="privacy_timeout_minutes">%1$d 分钟</string>
+    <plurals name="privacy_timeout_hours"><item quantity="other">%1$d 小时</item></plurals>
     <string name="privacy_pages">受保护页面</string>
     <string name="privacy_page_detail">考试详情</string>
     <string name="privacy_page_history">历史记录</string>

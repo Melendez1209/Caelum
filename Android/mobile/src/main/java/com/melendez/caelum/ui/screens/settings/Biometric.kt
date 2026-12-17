@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -14,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.fragment.app.FragmentActivity
@@ -22,6 +24,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.melendez.caelum.R
 import com.melendez.caelum.ui.components.LocalActivity
 import com.melendez.caelum.ui.components.LocalScreenType
+import com.melendez.caelum.ui.components.PreferenceDropdown
 import com.melendez.caelum.ui.components.PreferenceSubtitle
 import com.melendez.caelum.ui.components.PreferenceSwitch
 import com.melendez.caelum.ui.components.SharedTopBar
@@ -68,15 +71,13 @@ fun Biometric_Content(modifier: Modifier) {
 
     val biometricEnabled = settings?.biometricLockEnabled == true
     val protectedScreens = (settings?.protectedScreens ?: "").toProtectedScreenSet()
+    val lockTimeoutMinutes = settings?.lockTimeoutMinutes ?: 15
+    val timeoutOptions = listOf(5, 10, 15, 30, 60, 120)
 
     LazyColumn(modifier = modifier) {
         item {
             PreferenceSwitch(
                 title = stringResource(R.string.privacy_biometric_enable),
-                description = stringResource(
-                    if (biometricUsable) R.string.privacy_biometric_desc
-                    else R.string.privacy_biometric_unavailable
-                ),
                 icon = Icons.Rounded.Fingerprint,
                 enabled = biometricUsable,
                 isChecked = biometricEnabled,
@@ -98,6 +99,19 @@ fun Biometric_Content(modifier: Modifier) {
                     )
                 }
             }
+        }
+        item {
+            PreferenceDropdown(
+                title = stringResource(R.string.privacy_lock_timeout),
+                description = stringResource(R.string.privacy_lock_timeout_desc),
+                icon = Icons.Rounded.Timer,
+                enabled = biometricEnabled,
+                options = timeoutOptions.map { timeoutLabel(it) },
+                selectedIndex = timeoutOptions.indexOf(lockTimeoutMinutes).coerceAtLeast(0),
+                onSelected = { index ->
+                    preferenceUtil.setLockTimeoutMinutes(timeoutOptions[index])
+                },
+            )
         }
         item { PreferenceSubtitle(text = stringResource(R.string.privacy_pages)) }
         items(ProtectedScreen.all) { screen ->
@@ -121,6 +135,17 @@ private fun screenTitleRes(screen: String): Int = when (screen) {
     ProtectedScreen.DETAIL -> R.string.privacy_page_detail
     ProtectedScreen.HISTORY -> R.string.privacy_page_history
     else -> R.string.privacy_page_prophets
+}
+
+/** Shows whole hours from one hour up, and minutes below that. */
+@Composable
+private fun timeoutLabel(minutes: Int): String {
+    val hours = minutes / 60
+    return if (minutes >= 60) {
+        pluralStringResource(R.plurals.privacy_timeout_hours, hours, hours)
+    } else {
+        stringResource(R.string.privacy_timeout_minutes, minutes)
+    }
 }
 
 @Preview(device = "id:pixel_10_pro")

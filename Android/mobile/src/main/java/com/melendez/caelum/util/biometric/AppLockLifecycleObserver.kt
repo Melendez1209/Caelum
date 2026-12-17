@@ -19,7 +19,7 @@ class AppLockLifecycleObserver : DefaultLifecycleObserver {
 
     override fun onStart(owner: LifecycleOwner) {
         val pausedTooLong =
-            backgroundedAtElapsed != Long.MAX_VALUE && SystemClock.elapsedRealtime() - backgroundedAtElapsed > AppLockState.LOCK_TIMEOUT_MS
+            backgroundedAtElapsed != Long.MAX_VALUE && SystemClock.elapsedRealtime() - backgroundedAtElapsed > AppLockState.lockTimeoutMs
         if (pausedTooLong) {
             AppLockState.invalidate()
         }
