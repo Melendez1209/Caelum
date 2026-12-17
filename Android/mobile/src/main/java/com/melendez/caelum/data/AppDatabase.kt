@@ -6,10 +6,12 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.melendez.caelum.data.dao.AiSummaryDao
 import com.melendez.caelum.data.dao.ChatDao
 import com.melendez.caelum.data.dao.ExamDao
 import com.melendez.caelum.data.dao.LlmProviderDao
 import com.melendez.caelum.data.dao.SettingsDao
+import com.melendez.caelum.data.entity.AiSummary
 import com.melendez.caelum.data.entity.ChatMessage
 import com.melendez.caelum.data.entity.ChatSession
 import com.melendez.caelum.data.entity.Exam
@@ -25,9 +27,12 @@ import java.io.File
         ExamScore::class,
         ChatSession::class,
         ChatMessage::class,
-        LlmProvider::class
+        LlmProvider::class,
+        AiSummary::class
     ],
-    version = 1,
+    // Bumped when the AI summary table (2), the privacy flags (3) and the lock timeout (4)
+    // were added; the pre-release database is rebuilt destructively rather than migrated
+    version = 4,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -38,6 +43,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun chatDao(): ChatDao
 
     abstract fun llmProviderDao(): LlmProviderDao
+
+    abstract fun aiSummaryDao(): AiSummaryDao
 
     companion object {
         private const val TAG = "AppDatabase"

@@ -37,6 +37,9 @@ okhttp = "5.5.1"
 securityCrypto = "1.1.0"
 vico = "3.4.0"
 
+# Biometric
+biometric = "1.4.0"
+
 # Build plugins
 agp = "9.5.3"
 kotlin = "2.5.0"
@@ -96,6 +99,7 @@ markdown-renderer-m3 = { group = "com.mikepenz", name = "multiplatform-markdown-
 material = { group = "com.google.android.material", name = "material", version.ref = "material" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 security-crypto = { group = "androidx.security", name = "security-crypto", version.ref = "securityCrypto" }
+androidx-biometric = { group = "androidx.biometric", name = "biometric", version.ref = "biometric" }
 vico-compose = { group = "com.patrykandpatrick.vico", name = "compose", version.ref = "vico" }
 vico-compose-m3 = { group = "com.patrykandpatrick.vico", name = "compose-m3", version.ref = "vico" }
 

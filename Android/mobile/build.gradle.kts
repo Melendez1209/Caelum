@@ -66,6 +66,7 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.security.crypto)
+    implementation(libs.androidx.biometric)
     implementation(libs.markdown.renderer.m3)
     implementation(libs.material.icons.extended)
     implementation(libs.material)

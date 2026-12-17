@@ -52,7 +52,7 @@ interface ExamDao {
     @Query("SELECT * FROM exams WHERE id = :examId")
     fun getExamWithScores(examId: Long): Flow<ExamWithScores?>
 
-    @Query("SELECT * FROM exam_scores WHERE examId = :examId")
+    @Query("SELECT * FROM exam_scores WHERE examId = :examId ORDER BY subjectKey")
     fun getScores(examId: Long): Flow<List<ExamScore>>
 
     /**
@@ -68,6 +68,7 @@ interface ExamDao {
         FROM exam_scores
         WHERE examId != :excludeExamId
         GROUP BY subjectKey
+        ORDER BY subjectKey
         """
     )
     fun getSubjectStats(excludeExamId: Long): Flow<List<SubjectStat>>
@@ -81,6 +82,7 @@ interface ExamDao {
                COUNT(*) AS examCount
         FROM exam_scores
         GROUP BY subjectKey
+        ORDER BY subjectKey
         """
     )
     fun getAllSubjectStats(): Flow<List<SubjectStat>>

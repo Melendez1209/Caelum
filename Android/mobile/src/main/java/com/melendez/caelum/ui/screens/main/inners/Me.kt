@@ -2,6 +2,7 @@ package com.melendez.caelum.ui.screens.main.inners
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -51,14 +52,17 @@ import com.melendez.caelum.ui.screens.Screens
 import com.melendez.caelum.util.UserManager
 
 @Composable
-fun Me(navigator: Navigator) {
+fun Me(
+    navigator: Navigator,
+    paddingValues: PaddingValues = PaddingValues(0.dp)
+) {
     val isLoggedIn by UserManager.isLoggedIn.collectAsState()
 
     Surface {
         Column(
-            Modifier.padding(
-                top = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
-            )
+            Modifier
+                .padding(top = WindowInsets.systemBars.asPaddingValues().calculateTopPadding())
+                .padding(bottom = paddingValues.calculateBottomPadding())
         ) {
             AccountCard(isLoggedIn = isLoggedIn, navigator = navigator)
             ListItem(

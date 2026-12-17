@@ -2,6 +2,7 @@ package com.melendez.caelum.util.llm
 
 import android.content.Context
 import com.melendez.caelum.data.AppDatabase
+import com.melendez.caelum.data.repository.AiSummaryRepository
 import com.melendez.caelum.data.repository.ChatRepository
 import com.melendez.caelum.data.repository.ExamRepository
 import com.melendez.caelum.data.repository.LlmProviderRepository
@@ -29,6 +30,7 @@ object AssistantGraph {
         val strings = AndroidLlmStrings(app)
         return Dependencies(
             chatRepository = ChatRepository(database),
+            aiSummaryRepository = AiSummaryRepository(database),
             examRepository = ExamRepository(database),
             settingsRepository = settingsRepository,
             llmProviderRepository = providerRepository,
@@ -39,6 +41,7 @@ object AssistantGraph {
 
     data class Dependencies(
         val chatRepository: ChatRepository,
+        val aiSummaryRepository: AiSummaryRepository,
         val examRepository: ExamRepository,
         val settingsRepository: SettingsRepository,
         val llmProviderRepository: LlmProviderRepository,

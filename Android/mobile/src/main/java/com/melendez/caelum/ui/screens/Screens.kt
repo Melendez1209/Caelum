@@ -20,10 +20,6 @@ sealed class Screens : NavKey {
     @Serializable
     data object Language : NavKey
 
-    /**
-     * Date range picker that opens the score input screen. A non-zero [examId] means an existing
-     * exam is being re-dated, so [startDate] and [endDate] preselect the range it already covers.
-     */
     @Serializable
     data class DRP(
         val examId: Long = 0L,
@@ -31,10 +27,6 @@ sealed class Screens : NavKey {
         val endDate: Long = 0L
     ) : NavKey
 
-    /**
-     * Score input screen. A non-zero [examId] means an existing exam is edited in place rather than
-     * a new one being created.
-     */
     @Serializable
     data class Inputting(
         val startDate: Long = 0L,
@@ -58,6 +50,12 @@ sealed class Screens : NavKey {
 
     @Serializable
     data object LlmSettings : NavKey
+
+    @Serializable
+    data object Privacy : NavKey
+
+    @Serializable
+    data object Biometric : NavKey
 
     @Serializable
     data object Credits : NavKey

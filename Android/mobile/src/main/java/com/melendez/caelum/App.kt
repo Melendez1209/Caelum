@@ -1,9 +1,17 @@
 package com.melendez.caelum
 
 import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.util.Log
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.ProcessLifecycleOwner
 import com.google.android.gms.ads.MobileAds
 import com.melendez.caelum.util.AppOpenAdManager
+import com.melendez.caelum.util.biometric.AppLockLifecycleObserver
+import com.melendez.caelum.util.biometric.AppLockState
 import com.melendez.caelum.util.settings.PreferenceUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +34,22 @@ class App : Application() {
     override fun onCreate() {
 
         super.onCreate()
+
+        // Locking the device drops the biometric unlock immediately, so returning to the app asks
+        // again even when the pause was short
+        ContextCompat.registerReceiver(
+            this,
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context?, intent: Intent?) {
+                    if (intent?.action == Intent.ACTION_SCREEN_OFF) {
+                        AppLockState.invalidate()
+                    }
+                }
+            },
+            IntentFilter(Intent.ACTION_SCREEN_OFF),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        ProcessLifecycleOwner.get().lifecycle.addObserver(AppLockLifecycleObserver())
 
         // Initialize database synchronously with timeout to prevent blocking too long
         initializeDatabase()

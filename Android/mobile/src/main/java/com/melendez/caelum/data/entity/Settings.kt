@@ -25,5 +25,13 @@ data class Settings(
     val historyViewMode: Int = HistoryViewMode.DEFAULT.value,
     val currentChatSessionId: Long = 0L,
     val grade: Int = 0,
-    val hapticsEnabled: Boolean = true
+    val hapticsEnabled: Boolean = true,
+    // Privacy: gate sensitive screens behind the system biometric prompt, block screenshots on
+    // them, and require verification before sharing marks
+    val biometricLockEnabled: Boolean = false,
+    val protectedScreens: String = "detail",
+    // Minutes the app may stay in the background before the biometric gate asks again
+    val lockTimeoutMinutes: Int = 15,
+    val secureFlagEnabled: Boolean = false,
+    val shareAuthRequired: Boolean = false
 )

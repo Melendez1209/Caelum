@@ -17,6 +17,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -30,6 +31,7 @@ import com.google.android.gms.tasks.OnCompleteListener
 import com.google.firebase.messaging.FirebaseMessaging
 import com.melendez.caelum.colour.LocalTonalPalettes
 import com.melendez.caelum.colour.TonalPalettes.Companion.toTonalPalettes
+import com.melendez.caelum.ui.components.AppLockGate
 import com.melendez.caelum.ui.components.Haptics.tap
 import com.melendez.caelum.ui.components.LocalActivity
 import com.melendez.caelum.ui.components.LocalDarkTheme
@@ -38,6 +40,7 @@ import com.melendez.caelum.ui.components.LocalHapticsEnabled
 import com.melendez.caelum.ui.components.LocalPaletteStyleIndex
 import com.melendez.caelum.ui.components.LocalScreenType
 import com.melendez.caelum.ui.components.LocalSeedColor
+import com.melendez.caelum.ui.components.SecureScreen
 import com.melendez.caelum.ui.components.rememberEnabledHaptics
 import com.melendez.caelum.ui.navigation.BackDirection
 import com.melendez.caelum.ui.navigation.LocalCurrentSceneKey
@@ -60,13 +63,18 @@ import com.melendez.caelum.ui.screens.about.Credits
 import com.melendez.caelum.ui.screens.add.DRP
 import com.melendez.caelum.ui.screens.add.Inputting
 import com.melendez.caelum.ui.screens.main.MainScreen
+import com.melendez.caelum.ui.screens.settings.Biometric
 import com.melendez.caelum.ui.screens.settings.General
 import com.melendez.caelum.ui.screens.settings.LlmSettings
+import com.melendez.caelum.ui.screens.settings.Privacy
 import com.melendez.caelum.ui.screens.settings.Settings
 import com.melendez.caelum.ui.screens.settings.appearance.Appearance
 import com.melendez.caelum.ui.screens.settings.appearance.Language
 import com.melendez.caelum.ui.theme.CaelumTheme
 import com.melendez.caelum.ui.theme.DEFAULT_SEED_COLOR
+import com.melendez.caelum.util.biometric.AppLockState
+import com.melendez.caelum.util.biometric.ProtectedScreen
+import com.melendez.caelum.util.biometric.toProtectedScreenSet
 import com.melendez.caelum.util.getUnifiedSizeClass
 import com.melendez.caelum.util.settings.DarkThemePreference
 import com.melendez.caelum.util.settings.PreferenceUtil
@@ -108,12 +116,12 @@ class MainActivity : AppCompatActivity() {
         try {
             FirebaseMessaging.getInstance().token.addOnCompleteListener(OnCompleteListener { task ->
                 if (!task.isSuccessful) {
-                    Log.w(TAG, "获取 FCM 令牌失败", task.exception)
+                    Log.w(TAG, "Failed to retrieve FCM token", task.exception)
                     return@OnCompleteListener
                 }
                 // Get a new token
                 val token = task.result
-                Log.d(TAG, "FCM 令牌: $token")
+                Log.d(TAG, "FCM token: $token")
                 // TODO: Send the token to the back-end server
             })
         } catch (_: IllegalStateException) {
@@ -170,6 +178,13 @@ class MainActivity : AppCompatActivity() {
                     Surface(modifier = Modifier.fillMaxSize()) {
 
                         if (settings != null) {
+                            val biometricLockEnabled = settings.biometricLockEnabled
+                            val protectedScreens = settings.protectedScreens.toProtectedScreenSet()
+                            // The background observer reads the timeout outside composition
+                            LaunchedEffect(settings.lockTimeoutMinutes) {
+                                AppLockState.lockTimeoutMs =
+                                    settings.lockTimeoutMinutes * 60L * 1000L
+                            }
                             val topLevelRoutes = remember {
                                 setOf(
                                     Screens.Main,
@@ -181,6 +196,8 @@ class MainActivity : AppCompatActivity() {
                                     Screens.Signin,
                                     Screens.Prophets(),
                                     Screens.LlmSettings,
+                                    Screens.Privacy,
+                                    Screens.Biometric,
                                     Screens.Credits,
                                     Screens.Guide
                                 )
@@ -216,24 +233,12 @@ class MainActivity : AppCompatActivity() {
                                     Navigator(navigationState) { haptics?.tap() }
                                 }
                                 val entryProvider = entryProvider {
-                                    entry<Screens.Guide> {
-                                        Guide(navigator = navigator)
-                                    }
-                                    entry<Screens.Main> {
-                                        MainScreen(navigator = navigator)
-                                    }
-                                    entry<Screens.Appearance> {
-                                        Appearance(navigator = navigator)
-                                    }
-                                    entry<Screens.Settings> {
-                                        Settings(navigator = navigator)
-                                    }
-                                    entry<Screens.General> {
-                                        General(navigator = navigator)
-                                    }
-                                    entry<Screens.Language> {
-                                        Language(navigator = navigator)
-                                    }
+                                    entry<Screens.Guide> { Guide(navigator = navigator) }
+                                    entry<Screens.Main> { MainScreen(navigator = navigator) }
+                                    entry<Screens.Appearance> { Appearance(navigator = navigator) }
+                                    entry<Screens.Settings> { Settings(navigator = navigator) }
+                                    entry<Screens.General> { General(navigator = navigator) }
+                                    entry<Screens.Language> { Language(navigator = navigator) }
                                     entry<Screens.DRP> { key ->
                                         DRP(
                                             navigator = navigator,
@@ -250,24 +255,40 @@ class MainActivity : AppCompatActivity() {
                                             examId = key.examId
                                         )
                                     }
-                                    entry<Screens.About> {
-                                        About(navigator = navigator)
-                                    }
-                                    entry<Screens.Signin> {
-                                        Signin(navigator = navigator)
-                                    }
+                                    entry<Screens.About> { About(navigator = navigator) }
+                                    entry<Screens.Signin> { Signin(navigator = navigator) }
                                     entry<Screens.Detail> { key ->
-                                        Detail(navigator = navigator, examId = key.examId)
+                                        SecureScreen(
+                                            enabled = settings.secureFlagEnabled &&
+                                                    ProtectedScreen.DETAIL in protectedScreens,
+                                        ) {
+                                            AppLockGate(
+                                                biometricLockEnabled = biometricLockEnabled &&
+                                                        ProtectedScreen.DETAIL in protectedScreens,
+                                                onCancel = { navigator.goBack() },
+                                            ) {
+                                                Detail(navigator = navigator, examId = key.examId)
+                                            }
+                                        }
                                     }
                                     entry<Screens.Prophets> { key ->
-                                        Prophets(navigator = navigator, examId = key.examId)
+                                        SecureScreen(
+                                            enabled = settings.secureFlagEnabled &&
+                                                    ProtectedScreen.PROPHETS in protectedScreens,
+                                        ) {
+                                            AppLockGate(
+                                                biometricLockEnabled = biometricLockEnabled &&
+                                                        ProtectedScreen.PROPHETS in protectedScreens,
+                                                onCancel = { navigator.goBack() },
+                                            ) {
+                                                Prophets(navigator = navigator, examId = key.examId)
+                                            }
+                                        }
                                     }
-                                    entry<Screens.LlmSettings> {
-                                        LlmSettings(navigator = navigator)
-                                    }
-                                    entry<Screens.Credits> {
-                                        Credits(navigator = navigator)
-                                    }
+                                    entry<Screens.LlmSettings> { LlmSettings(navigator = navigator) }
+                                    entry<Screens.Privacy> { Privacy(navigator = navigator) }
+                                    entry<Screens.Biometric> { Biometric(navigator = navigator) }
+                                    entry<Screens.Credits> { Credits(navigator = navigator) }
                                 }
                                 val entries = navigationState.toEntries(entryProvider)
                                 val inputLock = remember { inactiveSceneInputLock() }
