@@ -11,6 +11,7 @@ import com.melendez.caelum.data.AppDatabase
 import com.melendez.caelum.data.entity.Settings
 import com.melendez.caelum.data.repository.SettingsRepository
 import com.melendez.caelum.util.HistoryViewMode
+import com.melendez.caelum.util.biometric.toProtectedScreenString
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
@@ -165,6 +166,32 @@ class PreferenceUtil(application: Application) : AndroidViewModel(application) {
     fun setHapticsEnabled(enabled: Boolean) {
         viewModelScope.launch {
             repository.updateHapticsEnabled(enabled)
+        }
+    }
+
+    fun setBiometricLockEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.updateBiometricLock(enabled)
+            // Sharing checks depend on the biometric lock, so turning the lock off clears them
+            if (!enabled) repository.updateShareAuth(false)
+        }
+    }
+
+    fun setProtectedScreens(screens: Set<String>) {
+        viewModelScope.launch {
+            repository.updateProtectedScreens(screens.toProtectedScreenString())
+        }
+    }
+
+    fun setSecureFlagEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.updateSecureFlag(enabled)
+        }
+    }
+
+    fun setShareAuthRequired(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.updateShareAuth(enabled)
         }
     }
 }

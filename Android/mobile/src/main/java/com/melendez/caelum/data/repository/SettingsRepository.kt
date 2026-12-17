@@ -79,4 +79,20 @@ class SettingsRepository(private val settingsDao: SettingsDao) {
     suspend fun updateHapticsEnabled(enabled: Boolean) {
         settingsDao.updateHapticsEnabled(enabled)
     }
+
+    suspend fun updateBiometricLock(enabled: Boolean) {
+        settingsDao.updateBiometricLock(enabled)
+    }
+
+    suspend fun updateProtectedScreens(screens: String) {
+        settingsDao.updateProtectedScreens(screens)
+    }
+
+    suspend fun updateSecureFlag(enabled: Boolean) {
+        settingsDao.updateSecureFlag(enabled)
+    }
+
+    suspend fun updateShareAuth(enabled: Boolean) {
+        settingsDao.updateShareAuth(enabled)
+    }
 }

@@ -139,6 +139,27 @@
     <string name="region">Region</string>
     <string name="subjects">Subjects</string>
 
+    <!-- Privacy -->
+    <string name="privacy_settings">Privacy</string>
+    <string name="privacy_settings_desc">Biometric lock, screenshot protection and sharing checks</string>
+    <string name="privacy_biometric">Biometric lock</string>
+    <string name="privacy_biometric_desc">Choose which screens require verification</string>
+    <string name="privacy_biometric_enable">Enable biometric lock</string>
+    <string name="privacy_pages">Protected screens</string>
+    <string name="privacy_page_detail">Exam details</string>
+    <string name="privacy_page_history">History</string>
+    <string name="privacy_page_prophets">Assistant</string>
+    <string name="privacy_biometric_unavailable">Unavailable: enroll biometrics or set a screen lock in system settings first</string>
+    <string name="privacy_secure_flag">Screenshot protection</string>
+    <string name="privacy_secure_flag_desc">Block screenshots and recent-app previews on sensitive screens</string>
+    <string name="privacy_share_auth">Verify before sharing</string>
+    <string name="privacy_share_auth_desc">Ask for biometric verification every time marks are shared</string>
+    <string name="privacy_share_auth_needs_biometric">Turn on the biometric lock first</string>
+    <string name="privacy_verify_title">Verify your identity</string>
+    <string name="privacy_verify_subtitle">Confirm it is you to continue</string>
+    <string name="privacy_verify_action">Verify</string>
+    <string name="privacy_verify_cancel">Cancel</string>
+
     <!-- Onboarding -->
     <string name="onboarding_welcome">Welcome to Caelum</string>
     <string name="onboarding_description">Tell us a little about yourself for a better experience</string>
@@ -230,7 +251,8 @@
     <string name="llm_delete_provider_confirm">Delete %1$s? Its API key will be removed from this device.</string>
     <string name="llm_intro_title">Enable the AI assistant</string>
     <string name="llm_intro_desc">先知 can analyse your exams and answer questions. Add a model provider and its API key to get started, or do it later in settings.</string>
-<!-- AI summary cards -->
+
+    <!-- AI summary cards -->
     <string name="ai_summary_overview_title">Overall summary</string>
     <string name="ai_summary_strengths_title">Strengths and weaknesses</string>
     <string name="ai_summary_advice_title">Study advice</string>

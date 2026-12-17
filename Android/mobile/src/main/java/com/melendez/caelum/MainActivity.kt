@@ -30,6 +30,7 @@ import com.google.android.gms.tasks.OnCompleteListener
 import com.google.firebase.messaging.FirebaseMessaging
 import com.melendez.caelum.colour.LocalTonalPalettes
 import com.melendez.caelum.colour.TonalPalettes.Companion.toTonalPalettes
+import com.melendez.caelum.ui.components.AppLockGate
 import com.melendez.caelum.ui.components.Haptics.tap
 import com.melendez.caelum.ui.components.LocalActivity
 import com.melendez.caelum.ui.components.LocalDarkTheme
@@ -60,13 +61,17 @@ import com.melendez.caelum.ui.screens.about.Credits
 import com.melendez.caelum.ui.screens.add.DRP
 import com.melendez.caelum.ui.screens.add.Inputting
 import com.melendez.caelum.ui.screens.main.MainScreen
+import com.melendez.caelum.ui.screens.settings.Biometric
 import com.melendez.caelum.ui.screens.settings.General
 import com.melendez.caelum.ui.screens.settings.LlmSettings
+import com.melendez.caelum.ui.screens.settings.Privacy
 import com.melendez.caelum.ui.screens.settings.Settings
 import com.melendez.caelum.ui.screens.settings.appearance.Appearance
 import com.melendez.caelum.ui.screens.settings.appearance.Language
 import com.melendez.caelum.ui.theme.CaelumTheme
 import com.melendez.caelum.ui.theme.DEFAULT_SEED_COLOR
+import com.melendez.caelum.util.biometric.ProtectedScreen
+import com.melendez.caelum.util.biometric.toProtectedScreenSet
 import com.melendez.caelum.util.getUnifiedSizeClass
 import com.melendez.caelum.util.settings.DarkThemePreference
 import com.melendez.caelum.util.settings.PreferenceUtil
@@ -170,6 +175,8 @@ class MainActivity : AppCompatActivity() {
                     Surface(modifier = Modifier.fillMaxSize()) {
 
                         if (settings != null) {
+                            val biometricLockEnabled = settings.biometricLockEnabled
+                            val protectedScreens = settings.protectedScreens.toProtectedScreenSet()
                             val topLevelRoutes = remember {
                                 setOf(
                                     Screens.Main,
@@ -181,6 +188,8 @@ class MainActivity : AppCompatActivity() {
                                     Screens.Signin,
                                     Screens.Prophets(),
                                     Screens.LlmSettings,
+                                    Screens.Privacy,
+                                    Screens.Biometric,
                                     Screens.Credits,
                                     Screens.Guide
                                 )
@@ -216,24 +225,12 @@ class MainActivity : AppCompatActivity() {
                                     Navigator(navigationState) { haptics?.tap() }
                                 }
                                 val entryProvider = entryProvider {
-                                    entry<Screens.Guide> {
-                                        Guide(navigator = navigator)
-                                    }
-                                    entry<Screens.Main> {
-                                        MainScreen(navigator = navigator)
-                                    }
-                                    entry<Screens.Appearance> {
-                                        Appearance(navigator = navigator)
-                                    }
-                                    entry<Screens.Settings> {
-                                        Settings(navigator = navigator)
-                                    }
-                                    entry<Screens.General> {
-                                        General(navigator = navigator)
-                                    }
-                                    entry<Screens.Language> {
-                                        Language(navigator = navigator)
-                                    }
+                                    entry<Screens.Guide> { Guide(navigator = navigator) }
+                                    entry<Screens.Main> { MainScreen(navigator = navigator) }
+                                    entry<Screens.Appearance> { Appearance(navigator = navigator) }
+                                    entry<Screens.Settings> { Settings(navigator = navigator) }
+                                    entry<Screens.General> { General(navigator = navigator) }
+                                    entry<Screens.Language> { Language(navigator = navigator) }
                                     entry<Screens.DRP> { key ->
                                         DRP(
                                             navigator = navigator,
@@ -250,24 +247,26 @@ class MainActivity : AppCompatActivity() {
                                             examId = key.examId
                                         )
                                     }
-                                    entry<Screens.About> {
-                                        About(navigator = navigator)
-                                    }
-                                    entry<Screens.Signin> {
-                                        Signin(navigator = navigator)
-                                    }
+                                    entry<Screens.About> { About(navigator = navigator) }
+                                    entry<Screens.Signin> { Signin(navigator = navigator) }
                                     entry<Screens.Detail> { key ->
-                                        Detail(navigator = navigator, examId = key.examId)
+                                        AppLockGate(
+                                            biometricLockEnabled = biometricLockEnabled &&
+                                                    ProtectedScreen.DETAIL in protectedScreens,
+                                            onCancel = { navigator.goBack() },
+                                        ) { Detail(navigator = navigator, examId = key.examId) }
                                     }
                                     entry<Screens.Prophets> { key ->
-                                        Prophets(navigator = navigator, examId = key.examId)
+                                        AppLockGate(
+                                            biometricLockEnabled = biometricLockEnabled &&
+                                                    ProtectedScreen.PROPHETS in protectedScreens,
+                                            onCancel = { navigator.goBack() },
+                                        ) { Prophets(navigator = navigator, examId = key.examId) }
                                     }
-                                    entry<Screens.LlmSettings> {
-                                        LlmSettings(navigator = navigator)
-                                    }
-                                    entry<Screens.Credits> {
-                                        Credits(navigator = navigator)
-                                    }
+                                    entry<Screens.LlmSettings> { LlmSettings(navigator = navigator) }
+                                    entry<Screens.Privacy> { Privacy(navigator = navigator) }
+                                    entry<Screens.Biometric> { Biometric(navigator = navigator) }
+                                    entry<Screens.Credits> { Credits(navigator = navigator) }
                                 }
                                 val entries = navigationState.toEntries(entryProvider)
                                 val inputLock = remember { inactiveSceneInputLock() }

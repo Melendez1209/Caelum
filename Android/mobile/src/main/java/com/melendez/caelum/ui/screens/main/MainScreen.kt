@@ -59,11 +59,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.melendez.caelum.R
+import com.melendez.caelum.ui.components.AppLockGate
 import com.melendez.caelum.ui.components.Haptics.tap
 import com.melendez.caelum.ui.components.Haptics.toggle
+import com.melendez.caelum.ui.components.LocalActivity
 import com.melendez.caelum.ui.components.LocalScreenType
 import com.melendez.caelum.ui.components.ShareOptionsSheet
 import com.melendez.caelum.ui.components.rememberEnabledHaptics
@@ -76,7 +79,12 @@ import com.melendez.caelum.ui.screens.main.inners.Home
 import com.melendez.caelum.ui.screens.main.inners.Me
 import com.melendez.caelum.ui.viewmodel.ExamViewModel
 import com.melendez.caelum.util.ScreenType
+import com.melendez.caelum.util.biometric.AppLockPolicy
+import com.melendez.caelum.util.biometric.BiometricAuthenticator
+import com.melendez.caelum.util.biometric.ProtectedScreen
+import com.melendez.caelum.util.biometric.toProtectedScreenSet
 import com.melendez.caelum.util.print.PrintManager
+import com.melendez.caelum.util.settings.PreferenceUtil
 import com.melendez.caelum.util.settings.subjectKeyToStringResource
 import com.melendez.caelum.util.share.ShareManager
 import kotlinx.coroutines.flow.flowOf
@@ -95,6 +103,38 @@ fun MainScreen(navigator: Navigator) {
     val checkedIds = remember { mutableStateListOf<Long>() }
     var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
     var showShareSheet by rememberSaveable { mutableStateOf(false) }
+
+    val preferenceUtil: PreferenceUtil = viewModel()
+    val settings by preferenceUtil.settings.collectAsStateWithLifecycle(initialValue = null)
+
+    val activity = LocalActivity.current
+    val verifyTitle = stringResource(R.string.privacy_verify_title)
+    val verifySubtitle = stringResource(R.string.privacy_verify_subtitle)
+
+    // Sharing marks from the history list needs the same verification as the detail screen, so
+    // the privacy toggle cannot be bypassed by sharing from here
+    val shareNeedsVerification = AppLockPolicy.shouldVerifyOnShare(
+        biometricLockEnabled = settings?.biometricLockEnabled == true,
+        shareAuthRequired = settings?.shareAuthRequired == true,
+    )
+    val requestShare: () -> Unit = {
+        val fragmentActivity = activity as? FragmentActivity
+        if (shareNeedsVerification && fragmentActivity != null) {
+            BiometricAuthenticator.authenticate(
+                activity = fragmentActivity,
+                title = verifyTitle,
+                subtitle = verifySubtitle,
+                onSuccess = { showShareSheet = true },
+                onCancelled = {},
+            )
+        } else {
+            showShareSheet = true
+        }
+    }
+
+    // The history tab lives inside the main scaffold, so its gate is applied where the tab renders
+    val historyProtected = settings?.biometricLockEnabled == true &&
+            ProtectedScreen.HISTORY in (settings?.protectedScreens ?: "").toProtectedScreenSet()
 
     val exams by remember { viewModel.exams }
         .collectAsStateWithLifecycle(initialValue = emptyList())
@@ -233,7 +273,7 @@ fun MainScreen(navigator: Navigator) {
             navigationState = navigationState,
             checkedIds = checkedIds,
             onRequestDelete = { showDeleteDialog = true },
-            onRequestShare = { showShareSheet = true },
+            onRequestShare = requestShare,
             targetExamId = targetExamId,
             isFavorite = isFavorite,
             onToggleFavorite = { examId ->
@@ -243,6 +283,7 @@ fun MainScreen(navigator: Navigator) {
             },
             hasUnfavourite = hasUnfavourite,
             onToggleFavorites = onToggleFavorites,
+            historyProtected = historyProtected,
             onRequestPrint = onRequestPrint
         )
 
@@ -253,7 +294,7 @@ fun MainScreen(navigator: Navigator) {
             navigationState = navigationState,
             checkedIds = checkedIds,
             onRequestDelete = { showDeleteDialog = true },
-            onRequestShare = { showShareSheet = true },
+            onRequestShare = requestShare,
             targetExamId = targetExamId,
             isFavorite = isFavorite,
             onToggleFavorite = { examId ->
@@ -263,6 +304,7 @@ fun MainScreen(navigator: Navigator) {
             },
             hasUnfavourite = hasUnfavourite,
             onToggleFavorites = onToggleFavorites,
+            historyProtected = historyProtected,
             onRequestPrint = onRequestPrint
         )
 
@@ -273,7 +315,7 @@ fun MainScreen(navigator: Navigator) {
             navigationState = navigationState,
             checkedIds = checkedIds,
             onRequestDelete = { showDeleteDialog = true },
-            onRequestShare = { showShareSheet = true },
+            onRequestShare = requestShare,
             targetExamId = targetExamId,
             isFavorite = isFavorite,
             onToggleFavorite = { examId ->
@@ -283,6 +325,7 @@ fun MainScreen(navigator: Navigator) {
             },
             hasUnfavourite = hasUnfavourite,
             onToggleFavorites = onToggleFavorites,
+            historyProtected = historyProtected,
             onRequestPrint = onRequestPrint
         )
     }
@@ -302,6 +345,7 @@ fun Main_Compact(
     onToggleFavorite: (Long) -> Unit,
     hasUnfavourite: Boolean,
     onToggleFavorites: (Boolean) -> Unit,
+    historyProtected: Boolean,
     onRequestPrint: () -> Unit
 ) {
 
@@ -472,12 +516,17 @@ fun Main_Compact(
             label = "InnerTabTransition"
         ) { screen ->
             when (screen) {
-                Screens.Home -> Home()
-                Screens.History -> History(
-                    paddingValues = paddings,
-                    navigator = navigator,
-                    checkedIds = checkedIds
-                )
+                Screens.Home -> Home(paddingValues = paddings)
+                Screens.History -> AppLockGate(
+                    biometricLockEnabled = historyProtected,
+                    onCancel = { navigator.goBack() },
+                ) {
+                    History(
+                        paddingValues = paddings,
+                        navigator = navigator,
+                        checkedIds = checkedIds
+                    )
+                }
 
                 Screens.Prophets -> Prophets(
                     navigator = navigator,
@@ -486,7 +535,10 @@ fun Main_Compact(
                     showBackButton = false
                 )
 
-                Screens.Me -> Me(navigator)
+                Screens.Me -> Me(
+                    navigator = navigator,
+                    paddingValues = paddings
+                )
             }
         }
     }
@@ -507,6 +559,7 @@ fun Main_Medium(
     onToggleFavorite: (Long) -> Unit,
     hasUnfavourite: Boolean,
     onToggleFavorites: (Boolean) -> Unit,
+    historyProtected: Boolean,
     onRequestPrint: () -> Unit
 ) {
 
@@ -714,11 +767,17 @@ fun Main_Medium(
                     label = "InnerTabTransition"
                 ) { screen ->
                     when (screen) {
-                        Screens.Home -> Home()
-                        Screens.History -> History(
-                            navigator = navigator,
-                            checkedIds = checkedIds
-                        )
+                        Screens.Home -> Home(paddingValues = paddings)
+                        Screens.History -> AppLockGate(
+                            biometricLockEnabled = historyProtected,
+                            onCancel = { navigator.goBack() },
+                        ) {
+                            History(
+                                paddingValues = paddings,
+                                navigator = navigator,
+                                checkedIds = checkedIds
+                            )
+                        }
 
                         Screens.Prophets -> Prophets(
                             navigator = navigator,
@@ -727,7 +786,10 @@ fun Main_Medium(
                             showBackButton = false
                         )
 
-                        Screens.Me -> Me(navigator)
+                        Screens.Me -> Me(
+                            navigator = navigator,
+                            paddingValues = paddings
+                        )
                     }
                 }
             }
@@ -750,6 +812,7 @@ fun Main_Expanded(
     onToggleFavorite: (Long) -> Unit,
     hasUnfavourite: Boolean,
     onToggleFavorites: (Boolean) -> Unit,
+    historyProtected: Boolean,
     onRequestPrint: () -> Unit
 ) {
 
@@ -931,11 +994,17 @@ fun Main_Expanded(
                     label = "InnerTabTransition"
                 ) { screen ->
                     when (screen) {
-                        Screens.Home -> Home()
-                        Screens.History -> History(
-                            navigator = navigator,
-                            checkedIds = checkedIds
-                        )
+                        Screens.Home -> Home(paddingValues = paddings)
+                        Screens.History -> AppLockGate(
+                            biometricLockEnabled = historyProtected,
+                            onCancel = { navigator.goBack() },
+                        ) {
+                            History(
+                                paddingValues = paddings,
+                                navigator = navigator,
+                                checkedIds = checkedIds
+                            )
+                        }
 
                         Screens.Prophets -> Prophets(
                             navigator = navigator,
@@ -944,7 +1013,10 @@ fun Main_Expanded(
                             showBackButton = false
                         )
 
-                        Screens.Me -> Me(navigator)
+                        Screens.Me -> Me(
+                            navigator = navigator,
+                            paddingValues = paddings
+                        )
                     }
                 }
             }

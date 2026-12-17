@@ -139,6 +139,27 @@
     <string name="region">地区</string>
     <string name="subjects">学科</string>
 
+    <!-- Privacy -->
+    <string name="privacy_settings">隐私</string>
+    <string name="privacy_settings_desc">生物识别锁定、防截屏与分享验证</string>
+    <string name="privacy_biometric">生物识别锁定</string>
+    <string name="privacy_biometric_desc">选择需要验证的页面</string>
+    <string name="privacy_biometric_enable">启用生物识别锁定</string>
+    <string name="privacy_pages">受保护页面</string>
+    <string name="privacy_page_detail">考试详情</string>
+    <string name="privacy_page_history">历史记录</string>
+    <string name="privacy_page_prophets">AI 助手</string>
+    <string name="privacy_biometric_unavailable">不可用：请先在系统设置中录入指纹或人脸，并设置锁屏密码</string>
+    <string name="privacy_secure_flag">防截屏</string>
+    <string name="privacy_secure_flag_desc">在敏感页面禁止截屏和最近任务预览</string>
+    <string name="privacy_share_auth">分享前验证</string>
+    <string name="privacy_share_auth_desc">每次分享成绩前都需要验证身份</string>
+    <string name="privacy_share_auth_needs_biometric">请先开启生物识别锁定</string>
+    <string name="privacy_verify_title">验证身份</string>
+    <string name="privacy_verify_subtitle">确认是您本人后继续</string>
+    <string name="privacy_verify_action">验证</string>
+    <string name="privacy_verify_cancel">取消</string>
+
     <!-- Onboarding -->
     <string name="onboarding_welcome">欢迎使用 Caelum</string>
     <string name="onboarding_description">请告诉我们一些基本信息，以获得更好的体验</string>
@@ -229,7 +250,8 @@
     <string name="llm_delete_provider_confirm">删除 %1$s？其 API 密钥将从本机移除。</string>
     <string name="llm_intro_title">启用 AI 助手</string>
     <string name="llm_intro_desc">先知可以分析你的考试并解答问题。添加模型提供商和 API 密钥即可开始，也可以稍后在设置中再添加。</string>
-<!-- AI summary cards -->
+
+    <!-- AI summary cards -->
     <string name="ai_summary_overview_title">整体学情</string>
     <string name="ai_summary_strengths_title">优势与薄弱</string>
     <string name="ai_summary_advice_title">提分建议</string>

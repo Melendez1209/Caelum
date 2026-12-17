@@ -1,6 +1,7 @@
 package com.melendez.caelum.ui.screens
 
 import android.annotation.SuppressLint
+import android.view.WindowManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,6 +44,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +59,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.melendez.caelum.R
@@ -66,6 +69,7 @@ import com.melendez.caelum.ui.components.AiSummaryCard
 import com.melendez.caelum.ui.components.Haptics.select
 import com.melendez.caelum.ui.components.Haptics.tap
 import com.melendez.caelum.ui.components.Haptics.toggle
+import com.melendez.caelum.ui.components.LocalActivity
 import com.melendez.caelum.ui.components.ShareOptionsSheet
 import com.melendez.caelum.ui.components.Tip
 import com.melendez.caelum.ui.components.chart.ComboChart
@@ -76,11 +80,14 @@ import com.melendez.caelum.ui.viewmodel.ExamViewModel
 import com.melendez.caelum.ui.viewmodel.summary.AiSummaryViewModel
 import com.melendez.caelum.ui.viewmodel.summary.SummaryKey
 import com.melendez.caelum.util.averageDelta
+import com.melendez.caelum.util.biometric.AppLockPolicy
+import com.melendez.caelum.util.biometric.BiometricAuthenticator
 import com.melendez.caelum.util.formatScoreInput
+import com.melendez.caelum.util.llm.SummaryKind
 import com.melendez.caelum.util.percentage
 import com.melendez.caelum.util.rankOf
 import com.melendez.caelum.util.recordedSubjectKeys
-import com.melendez.caelum.util.llm.SummaryKind
+import com.melendez.caelum.util.settings.PreferenceUtil
 import com.melendez.caelum.util.settings.examSubjectKeys
 import com.melendez.caelum.util.settings.subjectKeyToStringResource
 import com.melendez.caelum.util.share.ShareManager
@@ -131,6 +138,43 @@ fun Detail(navigator: Navigator, examId: Long = 0L) {
     var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
     var showShareSheet by rememberSaveable { mutableStateOf(false) }
     val scrollBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior()
+
+    val preferenceUtil: PreferenceUtil = viewModel()
+    val settings by preferenceUtil.settings.collectAsStateWithLifecycle(initialValue = null)
+
+    // Block screenshots and recent-app previews while this protected exam is on screen
+    val activity = LocalActivity.current
+    DisposableEffect(settings?.secureFlagEnabled) {
+        if (settings?.secureFlagEnabled == true) {
+            activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        onDispose { activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+    }
+
+    val verifyTitle = stringResource(R.string.privacy_verify_title)
+    val verifySubtitle = stringResource(R.string.privacy_verify_subtitle)
+
+    val shareNeedsVerification = AppLockPolicy.shouldVerifyOnShare(
+        biometricLockEnabled = settings?.biometricLockEnabled == true,
+        shareAuthRequired = settings?.shareAuthRequired == true,
+    )
+
+    // Opens the share sheet, asking for identity verification first when the privacy setting
+    // asks for it. Each share action is verified, even within the same process
+    val requestShare: () -> Unit = {
+        val fragmentActivity = activity as? FragmentActivity
+        if (shareNeedsVerification && fragmentActivity != null) {
+            BiometricAuthenticator.authenticate(
+                activity = fragmentActivity,
+                title = verifyTitle,
+                subtitle = verifySubtitle,
+                onSuccess = { showShareSheet = true },
+                onCancelled = {},
+            )
+        } else {
+            showShareSheet = true
+        }
+    }
 
     if (showDeleteDialog) {
         AlertDialog(
@@ -240,7 +284,7 @@ fun Detail(navigator: Navigator, examId: Long = 0L) {
                         IconButton(
                             onClick = {
                                 haptics?.tap()
-                                showShareSheet = true
+                                requestShare()
                             }
                         ) {
                             Icon(
@@ -376,7 +420,9 @@ fun Detail(navigator: Navigator, examId: Long = 0L) {
                                                 title = stringResource(kind.titleRes),
                                                 content = card.content,
                                                 loading = card.loading,
-                                                onRefresh = { summaryViewModel.refresh(kind, examId) }
+                                                onRefresh = {
+                                                    summaryViewModel.refresh(kind, examId)
+                                                }
                                             )
                                         }
                                     }

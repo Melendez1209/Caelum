@@ -30,9 +30,9 @@ import java.io.File
         LlmProvider::class,
         AiSummary::class
     ],
-    // Bumped from 1 when the AI summary table was added; the pre-release database is rebuilt
-    // destructively rather than migrated
-    version = 2,
+    // Bumped when the AI summary table (2) and then the privacy flags (3) were added; the
+    // pre-release database is rebuilt destructively rather than migrated
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

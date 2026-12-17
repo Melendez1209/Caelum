@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.SettingsApplications
 import androidx.compose.material.icons.rounded.SmartToy
@@ -64,27 +65,28 @@ private fun SettingsContent(modifier: Modifier, navigator: Navigator) {
                 title = stringResource(id = R.string.general_settings),
                 description = stringResource(id = R.string.general_settings_desc),
                 icon = Icons.Rounded.SettingsApplications,
-            ) {
-                navigator.navigate(Screens.General)
-            }
+            ) { navigator.navigate(Screens.General) }
+        }
+        item {
+            SettingItem(
+                title = stringResource(id = R.string.privacy_settings),
+                description = stringResource(id = R.string.privacy_settings_desc),
+                icon = Icons.Rounded.Lock,
+            ) { navigator.navigate(Screens.Privacy) }
         }
         item {
             SettingItem(
                 title = stringResource(id = R.string.look_and_feel),
                 description = stringResource(id = R.string.display_settings),
                 icon = Icons.Rounded.Palette,
-            ) {
-                navigator.navigate(Screens.Appearance)
-            }
+            ) { navigator.navigate(Screens.Appearance) }
         }
         item {
             SettingItem(
                 title = stringResource(id = R.string.prophets),
                 description = stringResource(id = R.string.llm_settings_desc),
                 icon = Icons.Rounded.SmartToy,
-            ) {
-                navigator.navigate(Screens.LlmSettings)
-            }
+            ) { navigator.navigate(Screens.LlmSettings) }
         }
         item {
             val context = LocalContext.current

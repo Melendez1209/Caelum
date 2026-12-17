@@ -64,4 +64,16 @@ interface SettingsDao {
 
     @Query("UPDATE settings SET hapticsEnabled = :enabled WHERE id = 1")
     suspend fun updateHapticsEnabled(enabled: Boolean)
-} 
+
+    @Query("UPDATE settings SET biometricLockEnabled = :enabled WHERE id = 1")
+    suspend fun updateBiometricLock(enabled: Boolean)
+
+    @Query("UPDATE settings SET protectedScreens = :screens WHERE id = 1")
+    suspend fun updateProtectedScreens(screens: String)
+
+    @Query("UPDATE settings SET secureFlagEnabled = :enabled WHERE id = 1")
+    suspend fun updateSecureFlag(enabled: Boolean)
+
+    @Query("UPDATE settings SET shareAuthRequired = :enabled WHERE id = 1")
+    suspend fun updateShareAuth(enabled: Boolean)
+}
