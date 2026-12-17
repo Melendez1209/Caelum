@@ -61,6 +61,40 @@ class LlmService(
         )
     }
 
+    /**
+     * Produces a one-shot summary from a single [instruction] and the exam [context]. Unlike
+     * [complete] there is no conversation history and no streaming, because a summary card only
+     * needs the final text.
+     */
+    suspend fun summarize(
+        instruction: String,
+        context: String? = null,
+        maxTokens: Int = 700
+    ): LlmResult {
+        val active = config.currentConfig() ?: return LlmResult.failure(LlmErrorKind.NOT_CONFIGURED)
+        if (active.baseUrl.isBlank() || active.model.isBlank() || active.apiKey.isBlank()) {
+            return LlmResult.failure(LlmErrorKind.NOT_CONFIGURED)
+        }
+
+        val messages = mutableListOf<LlmMessage>()
+        messages += LlmMessage.system(strings.get(R.string.llm_system_prompt))
+        if (!context.isNullOrBlank()) {
+            messages += LlmMessage.system(
+                strings.get(R.string.llm_exam_context_lead) + "\n\n" + context
+            )
+        }
+        messages += LlmMessage.user(instruction)
+
+        return client.complete(
+            active.baseUrl,
+            active.apiKey,
+            active.model,
+            messages,
+            stream = false,
+            maxTokens = maxTokens
+        )
+    }
+
     /** Tests configuration typed into the add dialogue without saving it first. */
     suspend fun testConnection(baseUrl: String, model: String, apiKey: String): LlmResult {
         if (baseUrl.isBlank() || model.isBlank() || apiKey.isBlank()) {

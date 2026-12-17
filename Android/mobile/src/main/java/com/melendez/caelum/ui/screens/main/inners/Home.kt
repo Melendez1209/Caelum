@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -29,17 +30,29 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.rememberAsyncImagePainter
 import com.melendez.caelum.R
+import com.melendez.caelum.ui.components.AiSummaryCard
 import com.melendez.caelum.ui.components.chart.SubjectBarChart
 import com.melendez.caelum.ui.components.chart.TrendChart
 import com.melendez.caelum.ui.viewmodel.ExamViewModel
+import com.melendez.caelum.ui.viewmodel.summary.AiSummaryViewModel
+import com.melendez.caelum.ui.viewmodel.summary.SummaryKey
+import com.melendez.caelum.util.llm.SummaryKind
 
 @Composable
 fun Home(
+    paddingValues: PaddingValues = PaddingValues(0.dp),
     onExamClick: (Long) -> Unit = {},
     viewModel: ExamViewModel = viewModel()
 ) {
     val exams by viewModel.exams.collectAsStateWithLifecycle(initialValue = emptyList())
     val stats by viewModel.subjectStats(0L).collectAsStateWithLifecycle(initialValue = emptyList())
+
+    val summaryViewModel: AiSummaryViewModel = viewModel()
+    // Re-bind when the exam data changes, so a stale cache is replaced after an edit
+    LaunchedEffect(exams) {
+        summaryViewModel.bind(examId = null, kinds = SummaryKind.values().toList())
+    }
+    val summaryCards by summaryViewModel.cards.collectAsStateWithLifecycle()
 
     Surface {
         val items = listOf(
@@ -53,6 +66,7 @@ fun Home(
             modifier = Modifier
                 .padding(top = WindowInsets.systemBars.asPaddingValues().calculateTopPadding())
                 .verticalScroll(rememberScrollState())
+                .padding(bottom = paddingValues.calculateBottomPadding())
         ) {
             HorizontalMultiBrowseCarousel(
                 state = rememberCarouselState { items.count() },
@@ -82,6 +96,18 @@ fun Home(
                     title = stringResource(R.string.subject_average),
                     content = { SubjectBarChart(stats = stats) }
                 )
+
+                SummaryKind.values().forEach { kind ->
+                    val card = summaryCards[SummaryKey(kind, examId = null)]
+                    if (card != null && card.visible) {
+                        AiSummaryCard(
+                            title = stringResource(kind.titleRes),
+                            content = card.content,
+                            loading = card.loading,
+                            onRefresh = { summaryViewModel.refresh(kind, examId = null) }
+                        )
+                    }
+                }
             }
         }
     }

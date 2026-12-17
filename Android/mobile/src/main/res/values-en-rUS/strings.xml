@@ -230,4 +230,14 @@
     <string name="llm_delete_provider_confirm">Delete %1$s? Its API key will be removed from this device.</string>
     <string name="llm_intro_title">Enable the AI assistant</string>
     <string name="llm_intro_desc">先知 can analyse your exams and answer questions. Add a model provider and its API key to get started, or do it later in settings.</string>
+<!-- AI summary cards -->
+    <string name="ai_summary_overview_title">Overall summary</string>
+    <string name="ai_summary_strengths_title">Strengths and weaknesses</string>
+    <string name="ai_summary_advice_title">Study advice</string>
+    <string name="ai_summary_recent_title">Latest exam review</string>
+    <string name="ai_summary_regenerate">Regenerate summary</string>
+    <string name="ai_summary_overview_prompt">Write a concise overall summary of the student\'s exam performance in 3 to 5 sentences. Cover their overall level, any clear trend across exams, and any notable pattern. Use only the data provided and do not invent marks.</string>
+    <string name="ai_summary_strengths_prompt">Identify the student\'s strongest and weakest subjects from the data provided. For each, give a one-line reason grounded in the marks. Use only the data provided.</string>
+    <string name="ai_summary_advice_prompt">Give 3 to 5 practical, specific study suggestions based on the data provided. Address the student directly and keep each suggestion to one or two sentences. Use only the data provided.</string>
+    <string name="ai_summary_recent_prompt">Comment on the student\'s most recent exam: what went well, what did not, and what to focus on next. Keep it to 3 to 5 sentences and use only the data provided.</string>
 </resources>

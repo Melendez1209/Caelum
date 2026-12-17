@@ -43,6 +43,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,6 +62,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.melendez.caelum.R
 import com.melendez.caelum.data.entity.ExamScore
 import com.melendez.caelum.data.entity.SubjectStat
+import com.melendez.caelum.ui.components.AiSummaryCard
 import com.melendez.caelum.ui.components.Haptics.select
 import com.melendez.caelum.ui.components.Haptics.tap
 import com.melendez.caelum.ui.components.Haptics.toggle
@@ -71,11 +73,14 @@ import com.melendez.caelum.ui.components.chart.ScoreRadarChart
 import com.melendez.caelum.ui.components.rememberEnabledHaptics
 import com.melendez.caelum.ui.navigation.Navigator
 import com.melendez.caelum.ui.viewmodel.ExamViewModel
+import com.melendez.caelum.ui.viewmodel.summary.AiSummaryViewModel
+import com.melendez.caelum.ui.viewmodel.summary.SummaryKey
 import com.melendez.caelum.util.averageDelta
 import com.melendez.caelum.util.formatScoreInput
 import com.melendez.caelum.util.percentage
 import com.melendez.caelum.util.rankOf
 import com.melendez.caelum.util.recordedSubjectKeys
+import com.melendez.caelum.util.llm.SummaryKind
 import com.melendez.caelum.util.settings.examSubjectKeys
 import com.melendez.caelum.util.settings.subjectKeyToStringResource
 import com.melendez.caelum.util.share.ShareManager
@@ -107,6 +112,16 @@ fun Detail(navigator: Navigator, examId: Long = 0L) {
 
     val exam = examWithScores?.exam
     val scores = examWithScores?.scores.orEmpty()
+
+    val summaryViewModel: AiSummaryViewModel = viewModel()
+    // Re-bind when the exam or its scores change, so an edit replaces the cached summaries
+    LaunchedEffect(examId, examWithScores) {
+        summaryViewModel.bind(
+            examId = examId,
+            kinds = listOf(SummaryKind.OVERVIEW, SummaryKind.ADVICE)
+        )
+    }
+    val summaryCards by summaryViewModel.cards.collectAsStateWithLifecycle()
 
     val isFavorite by viewModel.isFavorite(examId)
         .collectAsStateWithLifecycle(initialValue = false)
@@ -352,6 +367,19 @@ fun Detail(navigator: Navigator, examId: Long = 0L) {
                                 }
                                 item(key = "radar_chart") {
                                     ScoreRadarChart(scores = scores)
+                                }
+                                listOf(SummaryKind.OVERVIEW, SummaryKind.ADVICE).forEach { kind ->
+                                    item(key = "ai_summary_${kind.name}") {
+                                        val card = summaryCards[SummaryKey(kind, examId)]
+                                        if (card != null && card.visible) {
+                                            AiSummaryCard(
+                                                title = stringResource(kind.titleRes),
+                                                content = card.content,
+                                                loading = card.loading,
+                                                onRefresh = { summaryViewModel.refresh(kind, examId) }
+                                            )
+                                        }
+                                    }
                                 }
                                 items(scoredKeys, key = { it }) { subjectKey ->
                                     SubjectRow(

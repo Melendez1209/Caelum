@@ -229,4 +229,14 @@
     <string name="llm_delete_provider_confirm">刪除 %1$s？其 API 金鑰將從本機移除。</string>
     <string name="llm_intro_title">啟用 AI 助手</string>
     <string name="llm_intro_desc">先知可以分析你的考試並解答問題。新增模型提供商和 API 金鑰即可開始，也可以稍後再設定中新增。</string>
+<!-- AI summary cards -->
+    <string name="ai_summary_overview_title">整體學情</string>
+    <string name="ai_summary_strengths_title">優勢與薄弱</string>
+    <string name="ai_summary_advice_title">提分建議</string>
+    <string name="ai_summary_recent_title">最近考試點評</string>
+    <string name="ai_summary_regenerate">重新生成</string>
+    <string name="ai_summary_overview_prompt">用 3 到 5 句話簡潔總結該學生的考試成績。涵蓋整體水準、多次考試之間的明顯趨勢，以及任何值得注意的規律。只使用提供的資料，不要編造分數。</string>
+    <string name="ai_summary_strengths_prompt">根據提供的資料，指出該學生最強和最弱的科目。每個科目給出一句以成績為依據的理由。只使用提供的資料。</string>
+    <string name="ai_summary_advice_prompt">根據提供的資料，給出 3 到 5 條切实、具體的學習建議。直接對學生說，每條建議控制在一兩句話。只使用提供的資料。</string>
+    <string name="ai_summary_recent_prompt">點評該學生最近一次考試：哪些地方做得好、哪些地方不足、接下來應關注什麼。控制在 3 到 5 句話，只使用提供的資料。</string>
 </resources>

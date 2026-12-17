@@ -55,6 +55,9 @@ class ExamRepository(private val database: AppDatabase) {
         database.withTransaction {
             examDao.deleteScores(examId)
             examDao.deleteExam(examId)
+            // Per-exam AI summaries describe a row that no longer exists, so drop them too. Global
+            // summaries stay: their data fingerprint changes and they regenerate on next visit.
+            database.aiSummaryDao().deleteForExam(examId)
         }
     }
 
@@ -62,6 +65,7 @@ class ExamRepository(private val database: AppDatabase) {
         database.withTransaction {
             examIds.forEach { examDao.deleteScores(it) }
             examDao.deleteExams(examIds)
+            examIds.forEach { database.aiSummaryDao().deleteForExam(it) }
         }
     }
 

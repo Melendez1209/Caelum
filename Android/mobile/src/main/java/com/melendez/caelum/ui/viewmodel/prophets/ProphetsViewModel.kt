@@ -47,6 +47,13 @@ class ProphetsViewModel(
     private val parsingIds = mutableSetOf<Long>()
 
     init {
+        // A provider being added, removed or switched changes whether the assistant is configured,
+        // so the flag follows the stored providers instead of being read once at construction
+        viewModelScope.launch {
+            deps.llmProviderRepository.providers.collect {
+                _uiState.value = _uiState.value.copy(isConfigured = deps.llmService.isConfigured())
+            }
+        }
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isConfigured = deps.llmService.isConfigured())
             selectSession(resolveInitialSession())
