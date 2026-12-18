@@ -17,8 +17,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
@@ -34,6 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -55,8 +58,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
@@ -298,8 +299,6 @@ fun LoginForm(
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val email by viewModel.email.collectAsState()
-    val password by viewModel.password.collectAsState()
     var passwordVisible by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
 
@@ -309,14 +308,13 @@ fun LoginForm(
     ) {
         // Email input field
         OutlinedTextField(
-            value = email,
-            onValueChange = { viewModel.updateEmail(it) },
+            state = viewModel.emailState,
             label = { Text(stringResource(R.string.email)) },
             placeholder = { Text(stringResource(R.string.email_hint)) },
             leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
             trailingIcon = {
-                if (email.isNotEmpty()) {
-                    IconButton(onClick = { viewModel.updateEmail("") }) {
+                if (viewModel.emailState.text.isNotEmpty()) {
+                    IconButton(onClick = { viewModel.emailState.clearText() }) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
                             contentDescription = stringResource(R.string.clear)
@@ -331,16 +329,13 @@ fun LoginForm(
                 keyboardType = KeyboardType.Email,
                 imeAction = ImeAction.Next
             ),
-            keyboardActions = KeyboardActions(
-                onNext = { focusManager.moveFocus(FocusDirection.Down) }
-            ),
-            singleLine = true
+            onKeyboardAction = { focusManager.moveFocus(FocusDirection.Down) },
+            lineLimits = TextFieldLineLimits.SingleLine
         )
 
         // Password input field
-        OutlinedTextField(
-            value = password,
-            onValueChange = { viewModel.updatePassword(it) },
+        OutlinedSecureTextField(
+            state = viewModel.passwordState,
             label = { Text(stringResource(R.string.password)) },
             placeholder = { Text(stringResource(R.string.password_hint)) },
             leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
@@ -352,7 +347,8 @@ fun LoginForm(
                     )
                 }
             },
-            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+            textObfuscationMode = if (passwordVisible) TextObfuscationMode.Visible
+            else TextObfuscationMode.System,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 8.dp),
@@ -360,13 +356,10 @@ fun LoginForm(
                 keyboardType = KeyboardType.Password,
                 imeAction = ImeAction.Done
             ),
-            keyboardActions = KeyboardActions(
-                onDone = {
-                    focusManager.clearFocus()
-                    onSubmit()
-                }
-            ),
-            singleLine = true
+            onKeyboardAction = {
+                focusManager.clearFocus()
+                onSubmit()
+            }
         )
 
         // Login/registration button
