@@ -3,7 +3,6 @@ package com.melendez.caelum.ui.screens.settings
 import android.app.Application
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,6 +13,9 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Visibility
@@ -25,11 +27,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,8 +43,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -57,7 +58,7 @@ import com.melendez.caelum.util.llm.LlmProviderOption
  * the connection and choose one of the models the provider exposes. The key is shown only here
  * and is stored encrypted once the sheet is saved.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LlmProviderEditor(onDismiss: () -> Unit) {
     val application = LocalContext.current.applicationContext as Application
@@ -71,7 +72,7 @@ fun LlmProviderEditor(onDismiss: () -> Unit) {
 
     LaunchedEffect(state.saved) { if (state.saved) onDismiss() }
 
-    LocalNetworkPermissionEffect(state.baseUrl)
+    LocalNetworkPermissionEffect(viewModel.baseUrl)
 
     // Open fully expanded and pad for the IME: the partially expanded state does not react to the
     // keyboard, which would leave the focused field hidden behind it.
@@ -110,36 +111,30 @@ fun LlmProviderEditor(onDismiss: () -> Unit) {
             Spacer(modifier = Modifier.height(12.dp))
 
             OutlinedTextField(
-                value = state.name,
-                onValueChange = viewModel::onNameChange,
+                state = viewModel.nameState,
                 modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 label = { Text(text = stringResource(R.string.llm_provider_name)) }
             )
             Spacer(modifier = Modifier.height(8.dp))
 
             OutlinedTextField(
-                value = state.baseUrl,
-                onValueChange = viewModel::onBaseUrlChange,
+                state = viewModel.baseUrlState,
                 modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 enabled = state.option == LlmProviderOption.CUSTOM,
                 label = { Text(text = stringResource(R.string.llm_base_url)) }
             )
             Spacer(modifier = Modifier.height(8.dp))
 
-            LlmApiKeyField(
-                value = state.apiKey,
-                onValueChange = viewModel::onApiKeyChange
-            )
+            LlmApiKeyField(state = viewModel.apiKeyState)
             Spacer(modifier = Modifier.height(12.dp))
 
             if (state.modelsUnavailable) {
                 OutlinedTextField(
-                    value = state.model,
-                    onValueChange = viewModel::onModelChange,
+                    state = viewModel.modelState,
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     label = { Text(text = stringResource(R.string.llm_model)) }
                 )
                 Spacer(modifier = Modifier.height(8.dp))
@@ -153,7 +148,7 @@ fun LlmProviderEditor(onDismiss: () -> Unit) {
                 }
                 Button(
                     onClick = viewModel::testConnection,
-                    enabled = !state.isTesting && state.model.isNotBlank()
+                    enabled = !state.isTesting && viewModel.model.isNotBlank()
                 ) {
                     Text(
                         text = stringResource(
@@ -166,8 +161,8 @@ fun LlmProviderEditor(onDismiss: () -> Unit) {
                 Button(
                     onClick = viewModel::fetchModels,
                     enabled = !state.isLoadingModels &&
-                            state.baseUrl.isNotBlank() &&
-                            state.apiKey.isNotBlank()
+                            viewModel.baseUrl.isNotBlank() &&
+                            viewModel.apiKey.isNotBlank()
                 ) {
                     Text(
                         text = stringResource(
@@ -194,14 +189,14 @@ fun LlmProviderEditor(onDismiss: () -> Unit) {
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .selectable(
-                                        selected = state.model == model,
+                                        selected = viewModel.model == model,
                                         onClick = { viewModel.onModelChange(model) }
                                     )
                                     .padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 RadioButton(
-                                    selected = state.model == model,
+                                    selected = viewModel.model == model,
                                     onClick = { viewModel.onModelChange(model) }
                                 )
                                 Text(
@@ -227,9 +222,9 @@ fun LlmProviderEditor(onDismiss: () -> Unit) {
             Button(
                 onClick = viewModel::save,
                 modifier = Modifier.fillMaxWidth(),
-                enabled = state.baseUrl.isNotBlank() &&
-                        state.model.isNotBlank() &&
-                        state.apiKey.isNotBlank() &&
+                enabled = viewModel.baseUrl.isNotBlank() &&
+                        viewModel.model.isNotBlank() &&
+                        viewModel.apiKey.isNotBlank() &&
                         !state.saved
             ) {
                 Text(text = stringResource(R.string.save))
@@ -239,16 +234,14 @@ fun LlmProviderEditor(onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun LlmApiKeyField(value: String, onValueChange: (String) -> Unit) {
+private fun LlmApiKeyField(state: TextFieldState) {
     var visible by remember { mutableStateOf(false) }
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
+    OutlinedSecureTextField(
+        state = state,
         modifier = Modifier.fillMaxWidth(),
         label = { Text(text = stringResource(R.string.llm_api_key_hint)) },
-        singleLine = true,
-        visualTransformation = if (visible) VisualTransformation.None
-        else PasswordVisualTransformation(),
+        textObfuscationMode = if (visible) TextObfuscationMode.Visible
+        else TextObfuscationMode.System,
         trailingIcon = {
             IconButton(onClick = { visible = !visible }) {
                 Icon(

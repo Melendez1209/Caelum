@@ -1,6 +1,8 @@
 package com.melendez.caelum.ui.viewmodel.settings
 
 import android.app.Application
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.melendez.caelum.R
@@ -17,10 +19,6 @@ import kotlinx.coroutines.launch
 /** State of the add-provider sheet, shared by the settings page and the onboarding guide. */
 data class LlmProviderEditorUiState(
     val option: LlmProviderOption = LlmProviderOption.LONG_CAT,
-    val name: String = "",
-    val baseUrl: String = LlmProviderPresets.LONG_CAT.defaultBaseUrl,
-    val apiKey: String = "",
-    val model: String = "",
     val models: List<String> = emptyList(),
     val isLoadingModels: Boolean = false,
     val modelsError: String? = null,
@@ -42,14 +40,26 @@ class LlmProviderEditorViewModel(application: Application) : AndroidViewModel(ap
     private val _uiState = MutableStateFlow(LlmProviderEditorUiState())
     val uiState: StateFlow<LlmProviderEditorUiState> = _uiState.asStateFlow()
 
+    val nameState = TextFieldState(onTextChanged = { clearMessage() })
+    val baseUrlState = TextFieldState(
+        initialText = LlmProviderPresets.LONG_CAT.defaultBaseUrl,
+        onTextChanged = { clearMessage() }
+    )
+    val apiKeyState = TextFieldState(onTextChanged = { clearMessage() })
+    val modelState = TextFieldState(onTextChanged = { clearMessage() })
+
+    val name: String get() = nameState.text.toString()
+    val baseUrl: String get() = baseUrlState.text.toString()
+    val apiKey: String get() = apiKeyState.text.toString()
+    val model: String get() = modelState.text.toString()
+
     fun onOptionChange(option: LlmProviderOption) {
         val preset = LlmProviderPresets.find(option)
-        val state = _uiState.value
-        _uiState.value = state.copy(
+        nameState.setTextAndPlaceCursorAtEnd(deps.strings.get(option.labelRes))
+        baseUrlState.setTextAndPlaceCursorAtEnd(preset.defaultBaseUrl)
+        modelState.setTextAndPlaceCursorAtEnd(preset.defaultModel)
+        _uiState.value = _uiState.value.copy(
             option = option,
-            name = deps.strings.get(option.labelRes),
-            baseUrl = preset.defaultBaseUrl,
-            model = preset.defaultModel,
             models = emptyList(),
             modelsUnavailable = false,
             modelsError = null,
@@ -57,20 +67,8 @@ class LlmProviderEditorViewModel(application: Application) : AndroidViewModel(ap
         )
     }
 
-    fun onNameChange(value: String) {
-        _uiState.value = _uiState.value.copy(name = value, message = null)
-    }
-
-    fun onBaseUrlChange(value: String) {
-        _uiState.value = _uiState.value.copy(baseUrl = value, message = null)
-    }
-
-    fun onApiKeyChange(value: String) {
-        _uiState.value = _uiState.value.copy(apiKey = value, message = null)
-    }
-
     fun onModelChange(value: String) {
-        _uiState.value = _uiState.value.copy(model = value, message = null)
+        modelState.setTextAndPlaceCursorAtEnd(value)
     }
 
     /**
@@ -78,22 +76,21 @@ class LlmProviderEditorViewModel(application: Application) : AndroidViewModel(ap
      * student to pick; on failure the sheet falls back to typing a model name by hand.
      */
     fun fetchModels() {
-        val state = _uiState.value
-        if (state.isLoadingModels || state.baseUrl.isBlank() || state.apiKey.isBlank()) return
-        _uiState.value = state.copy(isLoadingModels = true, modelsError = null, message = null)
+        if (_uiState.value.isLoadingModels || baseUrl.isBlank() || apiKey.isBlank()) return
+        _uiState.value = _uiState.value.copy(isLoadingModels = true, modelsError = null, message = null)
         viewModelScope.launch {
-            val result = deps.llmService.listModels(state.baseUrl, state.apiKey)
+            val result = deps.llmService.listModels(baseUrl, apiKey)
             if (result.isSuccess) {
-                val current = _uiState.value.model
+                val current = model
                 val selected = when {
                     current.isBlank() -> result.models.firstOrNull().orEmpty()
                     current in result.models -> current
                     else -> result.models.firstOrNull().orEmpty()
                 }
+                modelState.setTextAndPlaceCursorAtEnd(selected)
                 _uiState.value = _uiState.value.copy(
                     isLoadingModels = false,
                     models = result.models,
-                    model = selected,
                     modelsUnavailable = false
                 )
             } else {
@@ -108,15 +105,10 @@ class LlmProviderEditorViewModel(application: Application) : AndroidViewModel(ap
 
     /** Verifies a manually typed model with a real completion, for providers without a model list. */
     fun testConnection() {
-        val state = _uiState.value
-        if (state.isTesting || state.baseUrl.isBlank() || state.model.isBlank()) return
-        _uiState.value = state.copy(isTesting = true, message = null, modelsError = null)
+        if (_uiState.value.isTesting || baseUrl.isBlank() || model.isBlank()) return
+        _uiState.value = _uiState.value.copy(isTesting = true, message = null, modelsError = null)
         viewModelScope.launch {
-            val result = deps.llmService.testConnection(
-                state.baseUrl,
-                state.model,
-                state.apiKey
-            )
+            val result = deps.llmService.testConnection(baseUrl, model, apiKey)
             val message = if (result.isSuccess) {
                 deps.strings.get(R.string.llm_test_success)
             } else {
@@ -130,10 +122,9 @@ class LlmProviderEditorViewModel(application: Application) : AndroidViewModel(ap
     }
 
     fun save() {
-        val state = _uiState.value
-        val name = state.name.trim().ifBlank { deps.strings.get(state.option.labelRes) }
-        if (state.baseUrl.isBlank() || state.model.isBlank() || state.apiKey.isBlank()) {
-            _uiState.value = state.copy(
+        val name = this.name.trim().ifBlank { deps.strings.get(_uiState.value.option.labelRes) }
+        if (baseUrl.isBlank() || model.isBlank() || apiKey.isBlank()) {
+            _uiState.value = _uiState.value.copy(
                 message = deps.strings.get(R.string.llm_error_not_configured)
             )
             return
@@ -141,13 +132,19 @@ class LlmProviderEditorViewModel(application: Application) : AndroidViewModel(ap
         viewModelScope.launch {
             deps.llmProviderRepository.add(
                 name = name,
-                baseUrl = state.baseUrl,
-                model = state.model,
-                optionValue = state.option.value,
-                apiKey = state.apiKey,
-                models = state.models
+                baseUrl = baseUrl,
+                model = model,
+                optionValue = _uiState.value.option.value,
+                apiKey = apiKey,
+                models = _uiState.value.models
             )
             _uiState.value = _uiState.value.copy(saved = true)
+        }
+    }
+
+    private fun clearMessage() {
+        if (_uiState.value.message != null) {
+            _uiState.value = _uiState.value.copy(message = null)
         }
     }
 
