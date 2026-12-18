@@ -1,6 +1,9 @@
 package com.melendez.caelum.util.settings
 
 import android.app.Application
+import androidx.annotation.StringRes
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.AndroidViewModel
@@ -98,10 +101,26 @@ class PreferenceUtil(application: Application) : AndroidViewModel(application) {
     val repository: SettingsRepository
     val settings: Flow<Settings?>
 
+    /** Region text lives here so the field keeps cursor state across recompositions. */
+    val regionState = TextFieldState(
+        onTextChanged = { text -> updateRegion(text.toString()) }
+    )
+    private var regionLoaded = false
+
     init {
         val settingsDao = AppDatabase.getDatabase(application).settingsDao()
         repository = SettingsRepository(settingsDao)
         settings = repository.settings
+        viewModelScope.launch {
+            settings.collect { stored ->
+                if (!regionLoaded && stored != null) {
+                    regionLoaded = true
+                    if (stored.region.isNotEmpty()) {
+                        regionState.setTextAndPlaceCursorAtEnd(stored.region)
+                    }
+                }
+            }
+        }
     }
 
     fun modifyDarkThemePreference(

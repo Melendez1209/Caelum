@@ -52,7 +52,6 @@ fun General_Content(modifier: Modifier) {
 
     val identity = settings?.identity ?: Identity.NONE
     val grade = settings?.grade ?: 0
-    val region = settings?.region ?: ""
     val selectedSubjects = (settings?.selectedSubjects ?: "").toSubjectKeySet()
 
     LazyColumn(modifier = modifier) {
@@ -88,8 +87,7 @@ fun General_Content(modifier: Modifier) {
         item { PreferenceSubtitle(text = stringResource(R.string.region)) }
         item {
             RegionField(
-                value = region,
-                onValueChange = { preferenceUtil.updateRegion(it) },
+                state = preferenceUtil.regionState,
                 modifier = Modifier.padding(horizontal = 16.dp)
             )
         }

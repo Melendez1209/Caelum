@@ -260,7 +260,9 @@ fun IdentitySelection(
 
 @Composable
 fun RegionSelection(onRegionSelected: (String) -> Unit) {
-    var region by remember { mutableStateOf("") }
+    val regionState = rememberTextFieldState(
+        onTextChanged = { onRegionSelected(it.toString()) }
+    )
 
     Card(
         modifier = Modifier
@@ -281,13 +283,7 @@ fun RegionSelection(onRegionSelected: (String) -> Unit) {
                 modifier = Modifier.padding(bottom = 16.dp)
             )
 
-            RegionField(
-                value = region,
-                onValueChange = {
-                    region = it
-                    onRegionSelected(it)
-                }
-            )
+            RegionField(state = regionState)
         }
     }
 }
@@ -328,7 +324,6 @@ fun SubjectSelection(selectedSubjects: androidx.compose.runtime.MutableState<Set
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GradeSelection(
     selected: Int,
@@ -361,14 +356,19 @@ fun GradeSelection(
                 } else {
                     stringResource(StudentGrade.label(selected))
                 }
+            val gradeState = rememberTextFieldState(initialText = label)
+            LaunchedEffect(label) {
+                if (gradeState.text.toString() != label) {
+                    gradeState.setTextAndPlaceCursorAtEnd(label)
+                }
+            }
 
             ExposedDropdownMenuBox(
                 expanded = expanded,
                 onExpandedChange = { expanded = it },
             ) {
                 OutlinedTextField(
-                    value = label,
-                    onValueChange = {},
+                    state = gradeState,
                     readOnly = true,
                     label = { Text(text = stringResource(R.string.grade)) },
                     trailingIcon = {

@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.Icon
@@ -30,8 +32,7 @@ import com.melendez.caelum.util.getCityName
 
 @Composable
 fun RegionField(
-    value: String,
-    onValueChange: (String) -> Unit,
+    state: TextFieldState,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -47,7 +48,7 @@ fun RegionField(
 
             if (cityName.isNotEmpty()) {
                 haptics?.confirm()
-                onValueChange(cityName)
+                state.setTextAndPlaceCursorAtEnd(cityName)
             } else {
                 haptics?.reject()
                 Toast.makeText(context, locationNoDataMessage, Toast.LENGTH_SHORT).show()
@@ -75,8 +76,7 @@ fun RegionField(
 
     Column(modifier = modifier) {
         OutlinedTextField(
-            value = value,
-            onValueChange = onValueChange,
+            state = state,
             modifier = Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.district)) }
         )
