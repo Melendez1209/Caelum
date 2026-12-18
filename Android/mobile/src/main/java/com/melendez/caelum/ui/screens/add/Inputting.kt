@@ -8,8 +8,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.placeCursorAtEnd
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
@@ -29,6 +35,7 @@ import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -87,6 +94,25 @@ import kotlinx.coroutines.launch
 
 private val NUMBER_PATTERN = Regex("^\\d*\\.?\\d*$")
 
+// Applies the score input rules before text reaches the field state
+private val scoreInputTransformation = InputTransformation {
+    val proposed = asCharSequence().toString()
+    if (proposed.isNotEmpty() && !proposed.matches(NUMBER_PATTERN)) {
+        revertAllChanges()
+        return@InputTransformation
+    }
+    val isRemovingDecimalFive = originalText.endsWith(".5") && proposed.endsWith(".")
+    val transformed = if (isRemovingDecimalFive) {
+        proposed.dropLast(1)
+    } else {
+        processScoreInput(proposed)
+    }
+    if (transformed != proposed) {
+        replace(0, length, transformed)
+        placeCursorAtEnd()
+    }
+}
+
 /**
  * Persists the ten score rows across rotation and process death. The rows are flattened to
  * `[subjectKey, checked, mark, fullMark]` quarters because a plain `List<ScoreInput>` cannot be
@@ -125,7 +151,7 @@ fun Inputting(
     val settings by preferenceUtil.settings.collectAsStateWithLifecycle(initialValue = null)
 
     var showingDialog by remember { mutableStateOf(false) }
-    var examName by rememberSaveable { mutableStateOf("") }
+    val examNameState = rememberTextFieldState()
     var scoreInputs by rememberSaveable(stateSaver = scoreInputsSaver) {
         mutableStateOf(defaultScoreInputs(emptySet()))
     }
@@ -145,7 +171,7 @@ fun Inputting(
         val loaded = existingExam
         if (examId == 0L || prefilled || loaded == null) return@LaunchedEffect
         prefilled = true
-        examName = loaded.exam.name
+        examNameState.setTextAndPlaceCursorAtEnd(loaded.exam.name)
         scoreInputs = examSubjectKeys.mapIndexed { index, key ->
             val stored = loaded.scores.firstOrNull { it.subjectKey == key }
             ScoreInput(
@@ -185,7 +211,7 @@ fun Inputting(
         coroutineScope.launch {
             val exam = Exam(
                 id = examId,
-                name = examName.ifEmpty { defaultExamName(startDate) },
+                name = examNameState.text.toString().ifEmpty { defaultExamName(startDate) },
                 startDate = startDate,
                 endDate = endDate,
                 createdAt = existingExam?.exam?.createdAt ?: System.currentTimeMillis()
@@ -205,9 +231,12 @@ fun Inputting(
 
     if (showingDialog) {
         ExamNameDialog(
-            examName = examName,
-            onExamNameChange = { examName = it },
-            onDismiss = { showingDialog = false }
+            state = examNameState,
+            onDismiss = { showingDialog = false },
+            onDiscard = {
+                examNameState.clearText()
+                showingDialog = false
+            }
         )
     }
 
@@ -221,7 +250,7 @@ fun Inputting(
         ScreenType.Compact -> Inputting_Compact(
             navigator = navigator,
             onShowingChange = { showingDialog = it },
-            examName = examName,
+            examName = examNameState.text.toString(),
             scoreInputs = scoreInputs,
             onScoreInputsChange = onScoreInputsChange,
             onSave = ::save,
@@ -232,7 +261,7 @@ fun Inputting(
         ScreenType.Medium -> Inputting_Medium(
             navigator = navigator,
             onShowingChange = { showingDialog = it },
-            examName = examName,
+            examName = examNameState.text.toString(),
             scoreInputs = scoreInputs,
             onScoreInputsChange = onScoreInputsChange,
             onSave = ::save,
@@ -243,7 +272,7 @@ fun Inputting(
         ScreenType.Expanded -> Inputting_Expanded(
             navigator = navigator,
             onShowingChange = { showingDialog = it },
-            examName = examName,
+            examName = examNameState.text.toString(),
             scoreInputs = scoreInputs,
             onScoreInputsChange = onScoreInputsChange,
             onSave = ::save,
@@ -255,27 +284,22 @@ fun Inputting(
 
 @Composable
 private fun ExamNameDialog(
-    examName: String,
-    onExamNameChange: (String) -> Unit,
-    onDismiss: () -> Unit
+    state: TextFieldState,
+    onDismiss: () -> Unit,
+    onDiscard: () -> Unit
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
             Button(
-                enabled = examName.isNotEmpty(),
+                enabled = state.text.isNotEmpty(),
                 onClick = onDismiss
             ) {
                 Text(stringResource(R.string.reserve))
             }
         },
         dismissButton = {
-            OutlinedButton(
-                onClick = {
-                    onDismiss()
-                    onExamNameChange("")
-                }
-            ) {
+            OutlinedButton(onClick = onDiscard) {
                 Text(stringResource(R.string.discard))
             }
         },
@@ -290,9 +314,8 @@ private fun ExamNameDialog(
         },
         text = {
             OutlinedTextField(
-                value = examName,
-                onValueChange = onExamNameChange,
-                singleLine = true,
+                state = state,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 label = { Text(text = stringResource(R.string.exam_name)) }
             )
         }
@@ -508,14 +531,16 @@ private fun Subject_Card(
                 text = subject,
                 style = MaterialTheme.typography.titleLarge
             )
+            val steps = sliderSteps(input.fullMark)
+            val sliderState = remember(steps) { SliderState(steps = steps) }
+            sliderState.value = sliderValue(input.mark, input.fullMark)
             Slider(
-                value = sliderValue(input.mark, input.fullMark),
+                state = sliderState,
                 onValueChange = {
                     onInputChange(input.copy(mark = snappedScore(it, input.fullMark)))
                 },
                 modifier = Modifier.align(Alignment.CenterVertically),
-                enabled = input.checked && input.fullMark.isNotEmpty(),
-                steps = sliderSteps(input.fullMark)
+                enabled = input.checked && input.fullMark.isNotEmpty()
             )
         }
         Row(modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 6.dp)) {
@@ -590,15 +615,25 @@ private fun ScoreTextField(
     onNext: () -> Unit,
     isError: Boolean = false
 ) {
+    val state = rememberTextFieldState(
+        initialText = value,
+        onTextChanged = { text ->
+            if (text.toString() != value) onValueChange(text.toString())
+        }
+    )
+    LaunchedEffect(value) {
+        if (state.text.toString() != value) {
+            state.setTextAndPlaceCursorAtEnd(value)
+        }
+    }
     OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
+        state = state,
         modifier = modifier,
         enabled = enabled,
         label = { Text(label) },
         placeholder = { Text(placeholder) },
         trailingIcon = {
-            IconButton(onClick = onClear, enabled = value.isNotEmpty()) {
+            IconButton(onClick = onClear, enabled = state.text.isNotEmpty()) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
                     contentDescription = stringResource(R.string.clear)
@@ -606,12 +641,13 @@ private fun ScoreTextField(
             }
         },
         isError = isError,
+        inputTransformation = scoreInputTransformation,
         keyboardOptions = KeyboardOptions(
             imeAction = ImeAction.Next,
             keyboardType = KeyboardType.Decimal
         ),
-        keyboardActions = KeyboardActions(onNext = { onNext() }),
-        singleLine = true
+        onKeyboardAction = { onNext() },
+        lineLimits = TextFieldLineLimits.SingleLine
     )
 }
 

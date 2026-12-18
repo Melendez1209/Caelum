@@ -78,6 +78,7 @@ import com.melendez.caelum.util.biometric.toProtectedScreenSet
 import com.melendez.caelum.util.getUnifiedSizeClass
 import com.melendez.caelum.util.settings.DarkThemePreference
 import com.melendez.caelum.util.settings.PreferenceUtil
+import com.melendez.caelum.util.settings.paletteStyles
 
 @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
 class MainActivity : AppCompatActivity() {
@@ -158,18 +159,21 @@ class MainActivity : AppCompatActivity() {
             )
 
             // Setting the CompositionLocalProvider to Provide Theme Parameters
+            val seedColor = settings?.themeColor?.takeIf { it != 0 } ?: DEFAULT_SEED_COLOR
+            val paletteStyleIndex = (settings?.paletteStyleIndex ?: 0)
+                .coerceIn(paletteStyles.indices)
+            val tonalPalettes = remember(seedColor, paletteStyleIndex) {
+                Color(seedColor).toTonalPalettes(paletteStyles[paletteStyleIndex])
+            }
             CompositionLocalProvider(
                 LocalActivity provides this,
                 LocalDarkTheme provides darkThemePreference,
-                LocalSeedColor provides (settings?.themeColor ?: DEFAULT_SEED_COLOR),
+                LocalSeedColor provides seedColor,
                 LocalDynamicColorSwitch provides (settings?.isDynamicColorEnabled ?: false),
-                LocalPaletteStyleIndex provides (settings?.paletteStyleIndex ?: 0),
+                LocalPaletteStyleIndex provides paletteStyleIndex,
                 LocalScreenType provides screenType,
                 LocalHapticsEnabled provides (settings?.hapticsEnabled ?: true),
-                LocalTonalPalettes provides if (settings?.themeColor != null && settings.themeColor != 0)
-                    Color(settings.themeColor).toTonalPalettes()
-                else
-                    Color(DEFAULT_SEED_COLOR).toTonalPalettes()
+                LocalTonalPalettes provides tonalPalettes
             ) {
                 CaelumTheme(
                     darkTheme = isDarkTheme,

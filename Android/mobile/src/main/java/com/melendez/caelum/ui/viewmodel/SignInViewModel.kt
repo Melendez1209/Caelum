@@ -5,6 +5,7 @@ package com.melendez.caelum.ui.viewmodel
 import android.app.Activity
 import android.content.Context
 import android.util.Log
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.android.gms.auth.api.signin.GoogleSignIn
@@ -30,12 +31,6 @@ class SignInViewModel : ViewModel() {
     val isAvailable: Boolean
         get() = auth != null
 
-    private val _email = MutableStateFlow("")
-    val email = _email.asStateFlow()
-
-    private val _password = MutableStateFlow("")
-    val password = _password.asStateFlow()
-
     private val _isLoading = MutableStateFlow(false)
     val isLoading = _isLoading.asStateFlow()
 
@@ -45,13 +40,8 @@ class SignInViewModel : ViewModel() {
     private val _isSuccessful = MutableStateFlow(false)
     val isSuccessful = _isSuccessful.asStateFlow()
 
-    fun updateEmail(newEmail: String) {
-        _email.value = newEmail
-    }
-
-    fun updatePassword(newPassword: String) {
-        _password.value = newPassword
-    }
+    val emailState = TextFieldState()
+    val passwordState = TextFieldState()
 
     fun signInWithEmailPassword() {
         viewModelScope.launch {
@@ -59,13 +49,16 @@ class SignInViewModel : ViewModel() {
                 _isLoading.value = true
                 _errorMessage.value = null
 
-                if (email.value.isBlank() || password.value.isBlank()) {
+                if (emailState.text.isBlank() || passwordState.text.isBlank()) {
                     _errorMessage.value = "Email and password cannot be empty"
                     return@launch
                 }
 
                 val auth = this@SignInViewModel.auth ?: return@launch
-                auth.signInWithEmailAndPassword(email.value, password.value).await()
+                auth.signInWithEmailAndPassword(
+                    emailState.text.toString(),
+                    passwordState.text.toString()
+                ).await()
                 _isSuccessful.value = true
             } catch (e: Exception) {
                 Log.e("SignInViewModel", "Login Failed", e)
@@ -82,13 +75,16 @@ class SignInViewModel : ViewModel() {
                 _isLoading.value = true
                 _errorMessage.value = null
 
-                if (email.value.isBlank() || password.value.isBlank()) {
+                if (emailState.text.isBlank() || passwordState.text.isBlank()) {
                     _errorMessage.value = "Email and password cannot be empty"
                     return@launch
                 }
 
                 val auth = this@SignInViewModel.auth ?: return@launch
-                auth.createUserWithEmailAndPassword(email.value, password.value).await()
+                auth.createUserWithEmailAndPassword(
+                    emailState.text.toString(),
+                    passwordState.text.toString()
+                ).await()
                 _isSuccessful.value = true
             } catch (e: Exception) {
                 Log.e("SignInViewModel", "Registration Failed", e)

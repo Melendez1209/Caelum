@@ -1,10 +1,6 @@
 package com.melendez.caelum.ui.screens
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,20 +8,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -37,6 +31,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.google.accompanist.pager.HorizontalPagerIndicator
 import com.melendez.caelum.R
 import com.melendez.caelum.ui.components.Haptics.select
 import com.melendez.caelum.ui.components.Haptics.tap
@@ -127,10 +123,14 @@ fun Guide(navigator: Navigator) {
         }
 
         // Page indicator
-        PagerIndicator(
-            currentPage = pagerState.currentPage,
+        HorizontalPagerIndicator(
+            pagerState = pagerState,
             pageCount = 5,
-            modifier = Modifier.padding(16.dp)
+            modifier = Modifier.padding(16.dp),
+            activeColor = MaterialTheme.colorScheme.primary,
+            inactiveColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
+            indicatorWidth = 10.dp,
+            spacing = 8.dp
         )
 
         Row(
@@ -203,47 +203,6 @@ fun Guide(navigator: Navigator) {
 }
 
 @Composable
-fun PagerIndicator(
-    currentPage: Int,
-    pageCount: Int,
-    modifier: Modifier = Modifier
-) {
-    val motionScheme = MaterialTheme.motionScheme
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .wrapContentHeight(),
-        horizontalArrangement = Arrangement.Center
-    ) {
-        repeat(pageCount) { iteration ->
-            val isSelected = currentPage == iteration
-            val width by animateDpAsState(
-                targetValue = if (isSelected) 24.dp else 10.dp,
-                animationSpec = motionScheme.defaultSpatialSpec(),
-                label = "Pager indicator width"
-            )
-            val color by animateColorAsState(
-                targetValue = if (isSelected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
-                },
-                animationSpec = motionScheme.defaultEffectsSpec(),
-                label = "Pager indicator colour"
-            )
-
-            Box(
-                modifier = Modifier
-                    .padding(4.dp)
-                    .size(width = width, height = 10.dp)
-                    .background(color = color, shape = CircleShape)
-            )
-        }
-    }
-}
-
-@Composable
 fun IdentitySelection(
     selected: Int,
     onIdentitySelected: (Int) -> Unit
@@ -301,7 +260,9 @@ fun IdentitySelection(
 
 @Composable
 fun RegionSelection(onRegionSelected: (String) -> Unit) {
-    var region by remember { mutableStateOf("") }
+    val regionState = rememberTextFieldState(
+        onTextChanged = { onRegionSelected(it.toString()) }
+    )
 
     Card(
         modifier = Modifier
@@ -322,13 +283,7 @@ fun RegionSelection(onRegionSelected: (String) -> Unit) {
                 modifier = Modifier.padding(bottom = 16.dp)
             )
 
-            RegionField(
-                value = region,
-                onValueChange = {
-                    region = it
-                    onRegionSelected(it)
-                }
-            )
+            RegionField(state = regionState)
         }
     }
 }
@@ -369,7 +324,6 @@ fun SubjectSelection(selectedSubjects: androidx.compose.runtime.MutableState<Set
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GradeSelection(
     selected: Int,
@@ -402,14 +356,19 @@ fun GradeSelection(
                 } else {
                     stringResource(StudentGrade.label(selected))
                 }
+            val gradeState = rememberTextFieldState(initialText = label)
+            LaunchedEffect(label) {
+                if (gradeState.text.toString() != label) {
+                    gradeState.setTextAndPlaceCursorAtEnd(label)
+                }
+            }
 
             ExposedDropdownMenuBox(
                 expanded = expanded,
                 onExpandedChange = { expanded = it },
             ) {
                 OutlinedTextField(
-                    value = label,
-                    onValueChange = {},
+                    state = gradeState,
                     readOnly = true,
                     label = { Text(text = stringResource(R.string.grade)) },
                     trailingIcon = {
