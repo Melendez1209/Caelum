@@ -1,39 +1,39 @@
 package com.melendez.caelum.colour
 
+import android.annotation.SuppressLint
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import io.material.hct.material.hct.Hct
+import com.google.android.material.color.utilities.DynamicScheme
+import com.google.android.material.color.utilities.Hct
+import com.google.android.material.color.utilities.TonalPalette
 
-typealias TonalPalette = Map<Double, Color>
-
+// Wraps the restricted Material colour utilities so their official schemes back every palette.
+@SuppressLint("RestrictedApi")
 class TonalPalettes(
     val keyColor: Color,
     val style: PaletteStyle = PaletteStyle.TonalSpot,
-    private val accent1: TonalPalette,
-    private val accent2: TonalPalette,
-    private val accent3: TonalPalette,
-    private val neutral1: TonalPalette,
-    private val neutral2: TonalPalette
+    private val scheme: DynamicScheme,
 ) {
-    infix fun accent1(tone: Double): Color = accent1.getOrElse(tone) {
-        keyColor.transform(tone, style.accent1Spec)
-    }
+    private val accent1Tones = scheme.primaryPalette.toneMap(M3TonalValues)
+    private val accent2Tones = scheme.secondaryPalette.toneMap(M3TonalValues)
+    private val accent3Tones = scheme.tertiaryPalette.toneMap(M3TonalValues)
+    private val neutral1Tones = scheme.neutralPalette.toneMap(M3SurfaceTonalValues)
+    private val neutral2Tones = scheme.neutralVariantPalette.toneMap(M3TonalValues)
 
-    infix fun accent2(tone: Double): Color = accent2.getOrElse(tone) {
-        keyColor.transform(tone, style.accent2Spec)
-    }
+    infix fun accent1(tone: Double): Color =
+        accent1Tones[tone] ?: scheme.primaryPalette.colorAt(tone)
 
-    infix fun accent3(tone: Double): Color = accent3.getOrElse(tone) {
-        keyColor.transform(tone, style.accent3Spec)
-    }
+    infix fun accent2(tone: Double): Color =
+        accent2Tones[tone] ?: scheme.secondaryPalette.colorAt(tone)
 
-    infix fun neutral1(tone: Double): Color = neutral1.getOrElse(tone) {
-        keyColor.transform(tone, style.neutral1Spec)
-    }
+    infix fun accent3(tone: Double): Color =
+        accent3Tones[tone] ?: scheme.tertiaryPalette.colorAt(tone)
 
-    infix fun neutral2(tone: Double): Color = neutral2.getOrElse(tone) {
-        keyColor.transform(tone, style.neutral2Spec)
-    }
+    infix fun neutral1(tone: Double): Color =
+        neutral1Tones[tone] ?: scheme.neutralPalette.colorAt(tone)
+
+    infix fun neutral2(tone: Double): Color =
+        neutral2Tones[tone] ?: scheme.neutralVariantPalette.colorAt(tone)
 
     companion object {
         private val M3TonalValues = doubleArrayOf(
@@ -69,24 +69,23 @@ class TonalPalettes(
 
         fun Color.toTonalPalettes(
             style: PaletteStyle = PaletteStyle.TonalSpot,
-            tonalValues: DoubleArray = M3TonalValues
-        ): TonalPalettes = TonalPalettes(
-            keyColor = this,
-            style = style,
-            accent1 = tonalValues.associateWith { transform(it, style.accent1Spec) },
-            accent2 = tonalValues.associateWith { transform(it, style.accent2Spec) },
-            accent3 = tonalValues.associateWith { transform(it, style.accent3Spec) },
-            neutral1 = M3SurfaceTonalValues.associateWith { transform(it, style.neutral1Spec) },
-            neutral2 = tonalValues.associateWith { transform(it, style.neutral2Spec) }
-        )
-
-        private fun Color.transform(tone: Double, spec: ColorSpec): Color {
-            return Color(Hct.fromInt(this.toArgb()).apply {
-                setTone(tone)
-                setChroma(spec.chroma(this.chroma))
-                setHue(spec.hueShift(this.hue) + this.hue)
-            }.toInt())
+        ): TonalPalettes {
+            val scheme = style.toDynamicScheme(
+                seedHct = Hct.fromInt(toArgb()),
+                isDark = false,
+                contrastLevel = 0.0,
+            )
+            return TonalPalettes(
+                keyColor = this,
+                style = style,
+                scheme = scheme,
+            )
         }
-
     }
 }
+
+@SuppressLint("RestrictedApi")
+private fun TonalPalette.colorAt(tone: Double): Color = Color(getHct(tone).toInt())
+
+private fun TonalPalette.toneMap(tones: DoubleArray): Map<Double, Color> =
+    tones.associateWith { tone -> colorAt(tone) }

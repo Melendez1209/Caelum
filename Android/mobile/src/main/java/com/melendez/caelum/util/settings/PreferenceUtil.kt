@@ -15,16 +15,29 @@ import com.melendez.caelum.util.biometric.toProtectedScreenString
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
-const val STYLE_TONAL_SPOT = 0
-const val STYLE_MONOCHROME = 4
-
 val paletteStyles = listOf(
     PaletteStyle.TonalSpot,
     PaletteStyle.Spritz,
     PaletteStyle.FruitSalad,
     PaletteStyle.Vibrant,
     PaletteStyle.Monochrome,
+    PaletteStyle.Expressive,
+    PaletteStyle.Rainbow,
+    PaletteStyle.Content,
 )
+
+@StringRes
+fun paletteStyleNameRes(index: Int): Int = when (index) {
+    0 -> R.string.palette_style_tonal_spot
+    1 -> R.string.palette_style_spritz
+    2 -> R.string.palette_style_fruit_salad
+    3 -> R.string.palette_style_vibrant
+    4 -> R.string.palette_style_monochrome
+    5 -> R.string.palette_style_expressive
+    6 -> R.string.palette_style_rainbow
+    7 -> R.string.palette_style_content
+    else -> R.string.palette_style_tonal_spot
+}
 
 /** Contrast options in dropdown order, matching the Theme Builder Standard / Medium / High steps. */
 val contrastLevels = listOf(

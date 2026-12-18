@@ -1,5 +1,6 @@
 package com.melendez.caelum.colour
 
+import android.annotation.SuppressLint
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
@@ -12,9 +13,12 @@ import com.google.android.material.color.utilities.DynamicColor
 import com.google.android.material.color.utilities.DynamicScheme
 import com.google.android.material.color.utilities.Hct
 import com.google.android.material.color.utilities.MaterialDynamicColors
+import com.google.android.material.color.utilities.SchemeContent
+import com.google.android.material.color.utilities.SchemeExpressive
 import com.google.android.material.color.utilities.SchemeFruitSalad
 import com.google.android.material.color.utilities.SchemeMonochrome
 import com.google.android.material.color.utilities.SchemeNeutral
+import com.google.android.material.color.utilities.SchemeRainbow
 import com.google.android.material.color.utilities.SchemeTonalSpot
 import com.google.android.material.color.utilities.SchemeVibrant
 import com.melendez.caelum.colour.TonalPalettes.Companion.toTonalPalettes
@@ -41,74 +45,84 @@ inline val Number.n2: Color
     @Composable get() = LocalTonalPalettes.current neutral2 toDouble()
 
 @Composable
-fun dynamicColorScheme(isLight: Boolean = !isSystemInDarkTheme()): ColorScheme {
-    return if (isLight) {
+fun dynamicColorScheme(isLight: Boolean = !isSystemInDarkTheme()): ColorScheme =
+    tonalColorScheme(LocalTonalPalettes.current, isLight)
+
+/**
+ * Builds the standard contrast scheme from explicit tonal palettes so previews and the live theme
+ * share the same colour roles.
+ */
+fun tonalColorScheme(
+    palettes: TonalPalettes,
+    isLight: Boolean,
+): ColorScheme = with(palettes) {
+    if (isLight) {
         lightColorScheme(
-            background = 98.n1,
-            inverseOnSurface = 95.n1,
-            inversePrimary = 80.a1,
-            inverseSurface = 20.n1,
-            onBackground = 10.n1,
-            onPrimary = 100.a1,
-            onPrimaryContainer = 10.a1,
-            onSecondary = 100.a2,
-            onSecondaryContainer = 10.a2,
-            onSurface = 10.n1,
-            onSurfaceVariant = 30.n2,
-            onTertiary = 100.a3,
-            onTertiaryContainer = 10.a3,
-            outline = 50.n2,
-            outlineVariant = 80.n2,
-            primary = 40.a1,
-            primaryContainer = 90.a1,
-            scrim = 0.n1,
-            secondary = 40.a2,
-            secondaryContainer = 90.a2,
-            surface = 98.n1,
-            surfaceVariant = 90.n2,
-            tertiary = 40.a3,
-            tertiaryContainer = 90.a3,
-            surfaceBright = 98.n1,
-            surfaceDim = 87.n1,
-            surfaceContainerLowest = 100.n1,
-            surfaceContainerLow = 96.n1,
-            surfaceContainer = 94.n1,
-            surfaceContainerHigh = 92.n1,
-            surfaceContainerHighest = 90.n1,
+            background = neutral1(98.0),
+            inverseOnSurface = neutral1(95.0),
+            inversePrimary = accent1(80.0),
+            inverseSurface = neutral1(20.0),
+            onBackground = neutral1(10.0),
+            onPrimary = accent1(100.0),
+            onPrimaryContainer = accent1(10.0),
+            onSecondary = accent2(100.0),
+            onSecondaryContainer = accent2(10.0),
+            onSurface = neutral1(10.0),
+            onSurfaceVariant = neutral2(30.0),
+            onTertiary = accent3(100.0),
+            onTertiaryContainer = accent3(10.0),
+            outline = neutral2(50.0),
+            outlineVariant = neutral2(80.0),
+            primary = accent1(40.0),
+            primaryContainer = accent1(90.0),
+            scrim = neutral1(0.0),
+            secondary = accent2(40.0),
+            secondaryContainer = accent2(90.0),
+            surface = neutral1(98.0),
+            surfaceVariant = neutral2(90.0),
+            tertiary = accent3(40.0),
+            tertiaryContainer = accent3(90.0),
+            surfaceBright = neutral1(98.0),
+            surfaceDim = neutral1(87.0),
+            surfaceContainerLowest = neutral1(100.0),
+            surfaceContainerLow = neutral1(96.0),
+            surfaceContainer = neutral1(94.0),
+            surfaceContainerHigh = neutral1(92.0),
+            surfaceContainerHighest = neutral1(90.0),
         )
     } else {
         darkColorScheme(
-            background = 6.n1,
-            inverseOnSurface = 20.n1,
-            inversePrimary = 40.a1,
-            inverseSurface = 90.n1,
-            onBackground = 90.n1,
-            onPrimary = 20.a1,
-            onPrimaryContainer = 90.a1,
-            onSecondary = 20.a2,
-            onSecondaryContainer = 90.a2,
-            onSurface = 90.n1,
-            onSurfaceVariant = 80.n2,
-            onTertiary = 20.a3,
-            onTertiaryContainer = 90.a3,
-            outline = 60.n2,
-            outlineVariant = 30.n2,
-            primary = 80.a1,
-            primaryContainer = 30.a1,
-            scrim = 0.n1,
-            secondary = 80.a2,
-            secondaryContainer = 30.a2,
-            surface = 6.n1,
-            surfaceVariant = 30.n2,
-            tertiary = 80.a3,
-            tertiaryContainer = 30.a3,
-            surfaceBright = 24.n1,
-            surfaceDim = 6.n1,
-            surfaceContainerLowest = 4.n1,
-            surfaceContainerLow = 10.n1,
-            surfaceContainer = 12.n1,
-            surfaceContainerHigh = 17.n1,
-            surfaceContainerHighest = 22.n1,
+            background = neutral1(6.0),
+            inverseOnSurface = neutral1(20.0),
+            inversePrimary = accent1(40.0),
+            inverseSurface = neutral1(90.0),
+            onBackground = neutral1(90.0),
+            onPrimary = accent1(20.0),
+            onPrimaryContainer = accent1(90.0),
+            onSecondary = accent2(20.0),
+            onSecondaryContainer = accent2(90.0),
+            onSurface = neutral1(90.0),
+            onSurfaceVariant = neutral2(80.0),
+            onTertiary = accent3(20.0),
+            onTertiaryContainer = accent3(90.0),
+            outline = neutral2(60.0),
+            outlineVariant = neutral2(30.0),
+            primary = accent1(80.0),
+            primaryContainer = accent1(30.0),
+            scrim = neutral1(0.0),
+            secondary = accent2(80.0),
+            secondaryContainer = accent2(30.0),
+            surface = neutral1(6.0),
+            surfaceVariant = neutral2(30.0),
+            tertiary = accent3(80.0),
+            tertiaryContainer = accent3(30.0),
+            surfaceBright = neutral1(24.0),
+            surfaceDim = neutral1(6.0),
+            surfaceContainerLowest = neutral1(4.0),
+            surfaceContainerLow = neutral1(10.0),
+            surfaceContainer = neutral1(12.0),
+            surfaceContainerHigh = neutral1(17.0),
+            surfaceContainerHighest = neutral1(22.0),
         )
     }
 }
@@ -125,8 +139,9 @@ fun highContrastColorScheme(
     contrastLevel: Double,
     isLight: Boolean
 ): ColorScheme {
-    val palettes = seedColor.toTonalPalettes(paletteStyles[paletteStyleIndex])
-    val scheme = highContrastScheme(seedColor, paletteStyleIndex, contrastLevel, isLight)
+    val styleIndex = paletteStyleIndex.coerceIn(paletteStyles.indices)
+    val palettes = seedColor.toTonalPalettes(paletteStyles[styleIndex])
+    val scheme = highContrastScheme(seedColor, styleIndex, contrastLevel, isLight)
     return contrastRoles(palettes, scheme).toColorScheme(isLight)
 }
 
@@ -135,6 +150,9 @@ fun highContrastColorScheme(
  * dynamic scheme so the wallpaper colour survives; only the official contrast level tone curve is
  * applied, matching the non-high-contrast dynamic palette.
  */
+// The Material colour utilities ship inside the Material library and are restricted to it. They
+// provide the official scheme definitions and contrast curves used for exact Material 3 output.
+@SuppressLint("RestrictedApi")
 fun highContrastDynamicColorScheme(
     seedColor: Color,
     contrastLevel: Double,
@@ -144,24 +162,38 @@ fun highContrastDynamicColorScheme(
     return dynamicContrastRoles(scheme).toColorScheme(isLight)
 }
 
+@SuppressLint("RestrictedApi")
+internal fun PaletteStyle.toDynamicScheme(
+    seedHct: Hct,
+    isDark: Boolean,
+    contrastLevel: Double,
+): DynamicScheme = when (this) {
+    PaletteStyle.Spritz -> SchemeNeutral(seedHct, isDark, contrastLevel)
+    PaletteStyle.FruitSalad -> SchemeFruitSalad(seedHct, isDark, contrastLevel)
+    PaletteStyle.Vibrant -> SchemeVibrant(seedHct, isDark, contrastLevel)
+    PaletteStyle.Monochrome -> SchemeMonochrome(seedHct, isDark, contrastLevel)
+    PaletteStyle.Expressive -> SchemeExpressive(seedHct, isDark, contrastLevel)
+    PaletteStyle.Rainbow -> SchemeRainbow(seedHct, isDark, contrastLevel)
+    PaletteStyle.Content -> SchemeContent(seedHct, isDark, contrastLevel)
+    else -> SchemeTonalSpot(seedHct, isDark, contrastLevel)
+}
+
+@SuppressLint("RestrictedApi")
 private fun highContrastScheme(
     seedColor: Color,
     paletteStyleIndex: Int,
     contrastLevel: Double,
     isLight: Boolean
 ): DynamicScheme {
-    val hct = Hct.fromInt(seedColor.toArgb())
-    val isDark = !isLight
-    return when (paletteStyleIndex) {
-        // Spritz maps to the neutral scheme.
-        1 -> SchemeNeutral(hct, isDark, contrastLevel)
-        2 -> SchemeFruitSalad(hct, isDark, contrastLevel)
-        3 -> SchemeVibrant(hct, isDark, contrastLevel)
-        4 -> SchemeMonochrome(hct, isDark, contrastLevel)
-        else -> SchemeTonalSpot(hct, isDark, contrastLevel)
-    }
+    val style = paletteStyles.getOrElse(paletteStyleIndex) { PaletteStyle.TonalSpot }
+    return style.toDynamicScheme(
+        seedHct = Hct.fromInt(seedColor.toArgb()),
+        isDark = !isLight,
+        contrastLevel = contrastLevel,
+    )
 }
 
+@SuppressLint("RestrictedApi")
 private fun contrastRoles(palettes: TonalPalettes, scheme: DynamicScheme): ContrastRoles {
     val materialColors = MaterialDynamicColors()
 
@@ -206,6 +238,7 @@ private fun contrastRoles(palettes: TonalPalettes, scheme: DynamicScheme): Contr
     )
 }
 
+@SuppressLint("RestrictedApi")
 private fun dynamicContrastRoles(scheme: DynamicScheme): ContrastRoles =
     ContrastRoles(
         primary = Color(scheme.primary),

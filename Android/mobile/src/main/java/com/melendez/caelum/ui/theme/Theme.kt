@@ -7,6 +7,7 @@ import android.app.Activity
 import android.os.Build
 import android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
@@ -17,22 +18,27 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextDirection
 import androidx.core.view.ViewCompat
 import com.google.android.material.color.MaterialColors
 import com.melendez.caelum.colour.LocalTonalPalettes
-import com.melendez.caelum.colour.dynamicColorScheme
+import com.melendez.caelum.colour.TonalPalettes.Companion.toTonalPalettes
 import com.melendez.caelum.colour.highContrastColorScheme
 import com.melendez.caelum.colour.highContrastDynamicColorScheme
+import com.melendez.caelum.colour.tonalColorScheme
 import com.melendez.caelum.ui.components.LocalDynamicColorSwitch
 import com.melendez.caelum.ui.components.LocalFixedColorRoles
 import com.melendez.caelum.ui.components.LocalPaletteStyleIndex
 import com.melendez.caelum.ui.components.LocalSeedColor
 import com.melendez.caelum.util.settings.DarkThemePreference
+import com.melendez.caelum.util.settings.paletteStyles
 
 fun Color.applyOpacity(enabled: Boolean): Color {
     return if (enabled) this else this.copy(alpha = 0.62f)
@@ -54,6 +60,71 @@ fun Color.harmonizeWith(other: Color) =
 fun Color.harmonizeWithPrimary(): Color =
     this.harmonizeWith(other = MaterialTheme.colorScheme.primary)
 
+@Composable
+fun caelumColorScheme(
+    seedColor: Int,
+    paletteStyleIndex: Int,
+    contrastLevel: Int,
+    darkTheme: Boolean,
+    dynamicColorEnabled: Boolean = LocalDynamicColorSwitch.current,
+): ColorScheme {
+    val context = LocalContext.current
+    val styleIndex = paletteStyleIndex.coerceIn(paletteStyles.indices)
+    val contrast = contrastLevel.toContrastLevel()
+    val staticScheme = remember(seedColor, styleIndex, contrastLevel, darkTheme) {
+        seedColorScheme(
+            seedColor = seedColor,
+            paletteStyleIndex = styleIndex,
+            contrastLevel = contrastLevel,
+            darkTheme = darkTheme
+        )
+    }
+    val canUseDynamic = dynamicColorEnabled &&
+            !LocalInspectionMode.current &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    return if (canUseDynamic) {
+        val dynamicScheme =
+            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        if (contrastLevel > DarkThemePreference.CONTRAST_STANDARD) {
+            highContrastDynamicColorScheme(
+                seedColor = dynamicScheme.primary,
+                contrastLevel = contrast,
+                isLight = !darkTheme
+            )
+        } else {
+            dynamicScheme
+        }
+    } else {
+        staticScheme
+    }
+}
+
+/**
+ * Builds the app colour scheme from a seed colour without dynamic system colours, so previews
+ * and the live theme share the same palette generation.
+ */
+fun seedColorScheme(
+    seedColor: Int,
+    paletteStyleIndex: Int,
+    contrastLevel: Int,
+    darkTheme: Boolean,
+): ColorScheme {
+    val styleIndex = paletteStyleIndex.coerceIn(paletteStyles.indices)
+    return if (contrastLevel > DarkThemePreference.CONTRAST_STANDARD) {
+        highContrastColorScheme(
+            seedColor = Color(seedColor),
+            paletteStyleIndex = styleIndex,
+            contrastLevel = contrastLevel.toContrastLevel(),
+            isLight = !darkTheme
+        )
+    } else {
+        tonalColorScheme(
+            palettes = Color(seedColor).toTonalPalettes(paletteStyles[styleIndex]),
+            isLight = !darkTheme
+        )
+    }
+}
+
 @SuppressLint("MemberExtensionConflict")
 @Composable
 fun CaelumTheme(
@@ -62,7 +133,6 @@ fun CaelumTheme(
     content: @Composable () -> Unit,
 ) {
     val view = LocalView.current
-    val isDynamicColorEnabled = LocalDynamicColorSwitch.current
     val context = view.context as? Activity
 
     LaunchedEffect(darkTheme) {
@@ -82,38 +152,12 @@ fun CaelumTheme(
     }
 
     val seedColor = LocalSeedColor.current.takeIf { it != 0 } ?: DEFAULT_SEED_COLOR
-
-    // Select different colour schemes depending on whether dynamic colours are enabled or not
-    val contrast = contrastLevel.toContrastLevel()
-    val colorScheme =
-        if (contrastLevel > DarkThemePreference.CONTRAST_STANDARD) {
-            // Contrast levels follow the Material Theme Builder Standard / Medium / High steps and
-            // apply to both light and dark themes. The dynamic colour path keeps the system colour
-            // as its seed; the custom palette path keeps the app's own tonal palettes.
-            if (isDynamicColorEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && context != null) {
-                val dynamicSeed =
-                    if (darkTheme) dynamicDarkColorScheme(context).primary
-                    else dynamicLightColorScheme(context).primary
-                highContrastDynamicColorScheme(
-                    seedColor = dynamicSeed,
-                    contrastLevel = contrast,
-                    isLight = !darkTheme
-                )
-            } else {
-                highContrastColorScheme(
-                    seedColor = Color(seedColor),
-                    paletteStyleIndex = LocalPaletteStyleIndex.current,
-                    contrastLevel = contrast,
-                    isLight = !darkTheme
-                )
-            }
-        } else if (isDynamicColorEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && context != null) {
-            // Use the dynamic colours provided by the system
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        } else {
-            // Using custom colour schemes
-            dynamicColorScheme(!darkTheme)
-        }
+    val colorScheme = caelumColorScheme(
+        seedColor = seedColor,
+        paletteStyleIndex = LocalPaletteStyleIndex.current,
+        contrastLevel = contrastLevel,
+        darkTheme = darkTheme,
+    )
 
     val textStyle =
         LocalTextStyle.current.copy(
