@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Refresh
@@ -28,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -220,13 +224,16 @@ private fun ModelSelector(
     var expanded by remember { mutableStateOf(false) }
 
     if (models.isEmpty()) {
+        val modelState = rememberTextFieldState(
+            initialText = provider.model,
+            onTextChanged = { onModelChange(it.toString()) }
+        )
         OutlinedTextField(
-            value = provider.model,
-            onValueChange = onModelChange,
+            state = modelState,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = 48.dp),
-            singleLine = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
             label = { Text(text = stringResource(R.string.llm_model)) }
         )
         return
@@ -239,15 +246,21 @@ private fun ModelSelector(
             models
         }
 
+    val selectedState = rememberTextFieldState(initialText = provider.model)
+    LaunchedEffect(provider.model) {
+        if (selectedState.text.toString() != provider.model) {
+            selectedState.setTextAndPlaceCursorAtEnd(provider.model)
+        }
+    }
+
     ExposedDropdownMenuBox(
         expanded = expanded,
         onExpandedChange = { expanded = it }
     ) {
         OutlinedTextField(
-            value = provider.model,
-            onValueChange = {},
+            state = selectedState,
             readOnly = true,
-            singleLine = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
             label = { Text(text = stringResource(R.string.llm_model)) },
             trailingIcon = {
                 ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
