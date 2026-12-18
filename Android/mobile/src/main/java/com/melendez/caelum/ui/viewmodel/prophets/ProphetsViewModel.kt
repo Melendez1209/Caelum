@@ -1,6 +1,8 @@
 package com.melendez.caelum.ui.viewmodel.prophets
 
 import android.app.Application
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.melendez.caelum.R
@@ -35,6 +37,9 @@ class ProphetsViewModel(
     private val deps = AssistantGraph.get(application)
     private val _uiState = MutableStateFlow(ProphetsUiState())
     val uiState: StateFlow<ProphetsUiState> = _uiState.asStateFlow()
+
+    /** The composer keeps its own text and cursor state, independent of the message list. */
+    val draftState = TextFieldState()
 
     private var messagesJob: Job? = null
     private var generateJob: Job? = null
@@ -84,22 +89,12 @@ class ProphetsViewModel(
         return sessionId
     }
 
-    fun onDraftChange(text: String) {
-        _uiState.value = _uiState.value.copy(draft = text)
-    }
-
     fun dismissMessage() {
         _uiState.value = _uiState.value.copy(message = null)
     }
 
     fun setShowSessions(show: Boolean) {
         _uiState.value = _uiState.value.copy(showSessions = show)
-    }
-
-    fun refreshConfigured() {
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isConfigured = deps.llmService.isConfigured())
-        }
     }
 
     fun newSession() {
@@ -152,7 +147,7 @@ class ProphetsViewModel(
     }
 
     fun send() {
-        val text = _uiState.value.draft.trim()
+        val text = draftState.text.trim().toString()
         val sessionId = _uiState.value.currentSessionId
         if (text.isEmpty() || sessionId == 0L || _uiState.value.isGenerating) return
 
@@ -166,8 +161,8 @@ class ProphetsViewModel(
                 return@launch
             }
 
+            draftState.clearText()
             _uiState.value = _uiState.value.copy(
-                draft = "",
                 isGenerating = true,
                 streamingText = "",
                 message = null
@@ -220,7 +215,7 @@ class ProphetsViewModel(
                 if (result.isSuccess) {
                     maybeGenerateTitle(sessionId)
                 }
-            } catch (e: CancellationException) {
+            } catch (_: CancellationException) {
                 val partial = _uiState.value.streamingText
                 if (!partial.isNullOrBlank()) {
                     deps.chatRepository.addMessage(sessionId, "assistant", partial)
@@ -265,7 +260,7 @@ class ProphetsViewModel(
 
             val generated = try {
                 deps.llmService.generateTitle(seed)
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 ""
             }
             val title = generated.ifBlank { seed.take(40) }

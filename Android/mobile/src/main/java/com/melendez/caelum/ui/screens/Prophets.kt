@@ -19,6 +19,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -223,10 +226,9 @@ fun Prophets(
             }
 
             ChatInputBar(
-                draft = uiState.draft,
+                draftState = viewModel.draftState,
                 isGenerating = uiState.isGenerating,
                 haptics = haptics,
-                onDraftChange = viewModel::onDraftChange,
                 onSend = viewModel::send,
                 onStop = viewModel::stop
             )
@@ -324,10 +326,9 @@ private fun ChatBubble(message: ChatMessageUi) {
 
 @Composable
 private fun ChatInputBar(
-    draft: String,
+    draftState: TextFieldState,
     isGenerating: Boolean,
     haptics: HapticFeedback?,
-    onDraftChange: (String) -> Unit,
     onSend: () -> Unit,
     onStop: () -> Unit
 ) {
@@ -338,12 +339,11 @@ private fun ChatInputBar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         OutlinedTextField(
-            value = draft,
-            onValueChange = onDraftChange,
+            state = draftState,
             modifier = Modifier.weight(1f),
             placeholder = { Text(text = stringResource(R.string.llm_ask_hint)) },
             shape = MaterialTheme.shapes.extraLarge,
-            maxLines = 4,
+            lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 4),
             enabled = !isGenerating
         )
         Spacer(modifier = Modifier.width(8.dp))
@@ -358,7 +358,7 @@ private fun ChatInputBar(
                 }
             },
             modifier = Modifier.size(56.dp),
-            enabled = isGenerating || draft.isNotBlank()
+            enabled = isGenerating || draftState.text.isNotBlank()
         ) {
             Icon(
                 imageVector = if (isGenerating) Icons.Rounded.Stop else Icons.AutoMirrored.Rounded.Send,
@@ -441,7 +441,6 @@ private fun SessionRow(
     onDelete: () -> Unit
 ) {
     var editing by remember { mutableStateOf(false) }
-    var title by remember(session.title) { mutableStateOf(session.title) }
     val haptics = rememberEnabledHaptics()
 
     Surface(
@@ -488,21 +487,21 @@ private fun SessionRow(
     }
 
     if (editing) {
+        val titleState = rememberTextFieldState(session.title)
         AlertDialog(
             onDismissRequest = { editing = false },
             title = { Text(text = stringResource(R.string.llm_rename)) },
             text = {
                 OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    singleLine = true,
+                    state = titleState,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     label = { Text(text = stringResource(R.string.llm_session_title_hint)) }
                 )
             },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        onRename(title)
+                        onRename(titleState.text.toString())
                         editing = false
                     }
                 ) {

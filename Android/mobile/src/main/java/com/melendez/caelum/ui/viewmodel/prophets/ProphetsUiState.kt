@@ -26,7 +26,6 @@ data class ProphetsUiState(
     val currentSessionId: Long = 0L,
     val currentTitle: String = "",
     val messages: List<ChatMessageUi> = emptyList(),
-    val draft: String = "",
     val isGenerating: Boolean = false,
     val streamingText: String? = null,
     val isConfigured: Boolean = false,
