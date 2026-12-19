@@ -133,14 +133,18 @@ fun MainScreen(navigator: Navigator) {
         }
     }
 
-    // The history tab lives inside the main scaffold, so its gate is applied where the tab renders
-    val historyProtected = settings?.biometricLockEnabled == true &&
-            ProtectedScreen.HISTORY in (settings?.protectedScreens ?: "").toProtectedScreenSet()
-    val historySecure = settings?.secureFlagEnabled == true &&
-            ProtectedScreen.HISTORY in (settings?.protectedScreens ?: "").toProtectedScreenSet()
-
     val exams by remember { viewModel.exams }
         .collectAsStateWithLifecycle(initialValue = emptyList())
+
+    // The history tab lives inside the main scaffold, so its gate is applied where the tab renders.
+    // An empty history has nothing to protect, so neither the prompt nor the screenshot block
+    // appears until a record exists
+    val historyProtected = settings?.biometricLockEnabled == true &&
+            ProtectedScreen.HISTORY in (settings?.protectedScreens ?: "").toProtectedScreenSet() &&
+            exams.isNotEmpty()
+    val historySecure = settings?.secureFlagEnabled == true &&
+            ProtectedScreen.HISTORY in (settings?.protectedScreens ?: "").toProtectedScreenSet() &&
+            exams.isNotEmpty()
 
     // The exam to share/favourite: the first selected one, or the most recent exam when nothing is selected
     val targetExamId = checkedIds.firstOrNull() ?: exams.firstOrNull()?.exam?.id
