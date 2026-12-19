@@ -23,13 +23,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -808,25 +809,34 @@ private fun HistoryPlaceholder(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Box(
-            modifier = Modifier.fillMaxWidth(),
+        // The illustration is capped by the height left above the message, so a short landscape
+        // window shrinks it instead of letting it spill past the screen edge
+        BoxWithConstraints(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .fillMaxWidth(),
             contentAlignment = Alignment.Center
         ) {
-            // A soft Material blob behind the illustration keeps the empty state from looking flat
+            val illustrationSize = minOf(maxWidth * 0.6f, maxHeight)
             Box(
-                modifier = Modifier
-                    .fillMaxWidth(0.5f)
-                    .aspectRatio(1f)
-                    .clip(MaterialShapes.SoftBurst.toShape())
-                    .background(MaterialTheme.colorScheme.primaryContainer)
-            )
-            Image(
-                painter = rememberVectorPainter(image = DynamicColorImageVectors.download()),
-                contentDescription = null,
-                modifier = Modifier
-                    .fillMaxWidth(0.6f)
-                    .padding(bottom = 16.dp)
-            )
+                modifier = Modifier.size(illustrationSize),
+                contentAlignment = Alignment.Center
+            ) {
+                // A soft Material blob behind the illustration keeps the empty state from looking flat
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize(5f / 6f)
+                        .clip(MaterialShapes.SoftBurst.toShape())
+                        .background(MaterialTheme.colorScheme.primaryContainer)
+                )
+                Image(
+                    painter = rememberVectorPainter(image = DynamicColorImageVectors.download()),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(bottom = 16.dp)
+                )
+            }
         }
         Text(
             text = text,
