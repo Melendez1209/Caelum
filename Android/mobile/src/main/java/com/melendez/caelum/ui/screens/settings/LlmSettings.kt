@@ -12,10 +12,10 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -51,10 +51,12 @@ import com.melendez.caelum.R
 import com.melendez.caelum.ui.components.LocalNetworkPermissionEffect
 import com.melendez.caelum.ui.components.LocalScreenType
 import com.melendez.caelum.ui.components.PreferenceSubtitle
+import com.melendez.caelum.ui.components.PreferenceSwitch
 import com.melendez.caelum.ui.components.SharedTopBar
 import com.melendez.caelum.ui.navigation.Navigator
 import com.melendez.caelum.ui.viewmodel.settings.LlmProviderUi
 import com.melendez.caelum.ui.viewmodel.settings.LlmSettingsViewModel
+import com.melendez.caelum.util.settings.PreferenceUtil
 
 @Composable
 fun LlmSettings(navigator: Navigator) {
@@ -66,6 +68,9 @@ fun LlmSettings(navigator: Navigator) {
     }
     val viewModel: LlmSettingsViewModel = viewModel(factory = factory)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    val preferenceUtil: PreferenceUtil = viewModel()
+    val settings by preferenceUtil.settings.collectAsStateWithLifecycle(initialValue = null)
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val screenType = LocalScreenType.current
@@ -85,6 +90,16 @@ fun LlmSettings(navigator: Navigator) {
         LazyColumn(
             modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
         ) {
+            item {
+                val notificationsEnabled = settings?.chatNotificationEnabled ?: true
+                PreferenceSwitch(
+                    title = stringResource(id = R.string.settings_chat_notifications),
+                    description = stringResource(id = R.string.settings_chat_notifications_desc),
+                    icon = Icons.Rounded.Notifications,
+                    isChecked = notificationsEnabled,
+                    onClick = { preferenceUtil.setChatNotificationEnabled(!notificationsEnabled) }
+                )
+            }
             item { PreferenceSubtitle(text = stringResource(R.string.llm_providers)) }
             if (uiState.providers.isEmpty()) {
                 item {

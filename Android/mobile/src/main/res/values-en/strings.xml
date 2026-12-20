@@ -162,6 +162,8 @@
     <string name="user_type">User type</string>
     <string name="region">Region</string>
     <string name="subjects">Subjects</string>
+    <string name="settings_chat_notifications">Assistant reply notifications</string>
+    <string name="settings_chat_notifications_desc">Notify when a reply finishes or is interrupted while you are away from the chat</string>
 
     <!-- Privacy -->
     <string name="privacy_settings">Privacy</string>
@@ -281,6 +283,12 @@
     <string name="llm_delete_provider_confirm">Delete %1$s? Its API key will be removed from this device.</string>
     <string name="llm_intro_title">Enable the AI assistant</string>
     <string name="llm_intro_desc">先知 can analyse your exams and answer questions. Add a model provider and its API key to get started, or do it later in settings.</string>
+    <string name="llm_notification_channel_name">Assistant replies</string>
+    <string name="llm_notification_reply_ready">Reply ready</string>
+    <string name="llm_notification_stopped">Generation stopped</string>
+    <string name="llm_notification_failed">Reply failed</string>
+    <string name="llm_progress_channel_name">Assistant generation</string>
+    <string name="llm_progress_text">Generating a reply…</string>
 
     <!-- AI summary cards -->
     <string name="ai_summary_overview_title">Overall summary</string>

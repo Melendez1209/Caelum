@@ -33,5 +33,8 @@ data class Settings(
     // Minutes the app may stay in the background before the biometric gate asks again
     val lockTimeoutMinutes: Int = 15,
     val secureFlagEnabled: Boolean = false,
-    val shareAuthRequired: Boolean = false
+    val shareAuthRequired: Boolean = false,
+    // Notify when an assistant reply finishes or is interrupted while the student is away from
+    // the chat screen
+    val chatNotificationEnabled: Boolean = true
 )

@@ -64,6 +64,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.melendez.caelum.R
@@ -81,6 +82,7 @@ import com.mikepenz.markdown.m3.Markdown
 fun Prophets(
     navigator: Navigator,
     examId: Long = 0L,
+    sessionId: Long = 0L,
     onBack: () -> Unit = { navigator.goBack() },
     contentPadding: PaddingValues = PaddingValues(),
     showBackButton: Boolean = true
@@ -93,6 +95,17 @@ fun Prophets(
     }
     val viewModel: ProphetsViewModel = viewModel(factory = factory)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    // The reply notification is only posted when the chat is not on screen. The token lets the
+    // inner tab and the outer route coexist during a transition without clearing each other.
+    val visibilityToken = remember { Any() }
+    LifecycleResumeEffect(visibilityToken) {
+        viewModel.setScreenVisible(visibilityToken, true)
+        onPauseOrDispose { viewModel.setScreenVisible(visibilityToken, false) }
+    }
+    LaunchedEffect(sessionId) {
+        if (sessionId != 0L) viewModel.openSession(sessionId)
+    }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val listState = rememberLazyListState()

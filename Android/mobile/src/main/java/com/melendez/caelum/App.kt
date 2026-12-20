@@ -12,6 +12,8 @@ import com.google.android.gms.ads.MobileAds
 import com.melendez.caelum.util.AppOpenAdManager
 import com.melendez.caelum.util.biometric.AppLockLifecycleObserver
 import com.melendez.caelum.util.biometric.AppLockState
+import com.melendez.caelum.util.notification.ChatKeepAliveService
+import com.melendez.caelum.util.notification.ChatNotifier
 import com.melendez.caelum.util.settings.PreferenceUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,7 +29,7 @@ class App : Application() {
     // Application-level CoroutineScope
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    // Flag to track database initialization status
+    // Flag to track database initialisation status
     @Volatile
     private var isDatabaseInitialized = false
 
@@ -51,10 +53,15 @@ class App : Application() {
         )
         ProcessLifecycleOwner.get().lifecycle.addObserver(AppLockLifecycleObserver())
 
-        // Initialize database synchronously with timeout to prevent blocking too long
+        // The assistant reply channel is created up front so a notification can be posted even
+        // when the chat screen has never been opened in this process
+        ChatNotifier.ensureChannel(this)
+        ChatKeepAliveService.ensureChannel(this)
+
+        // Initialise database synchronously with timeout to prevent blocking too long
         initializeDatabase()
 
-        // Initialize ads in background ONLY after database is ready
+        // Initialise ads in background ONLY after database is ready
         applicationScope.launch {
             try {
                 Log.d(TAG, "Database is ready, initializing ads")
@@ -70,7 +77,7 @@ class App : Application() {
 
     private fun initializeDatabase() {
         try {
-            // Use runBlocking with timeout to ensure database is initialized before UI starts
+            // Use runBlocking with timeout to ensure database is initialised before UI starts
             runBlocking {
                 withContext(Dispatchers.IO) {
                     val settingsRepository = PreferenceUtil(this@App).repository

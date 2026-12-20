@@ -1,6 +1,7 @@
 package com.melendez.caelum
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -18,6 +19,7 @@ import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSiz
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -76,6 +78,7 @@ import com.melendez.caelum.util.biometric.AppLockState
 import com.melendez.caelum.util.biometric.ProtectedScreen
 import com.melendez.caelum.util.biometric.toProtectedScreenSet
 import com.melendez.caelum.util.getUnifiedSizeClass
+import com.melendez.caelum.util.notification.ChatNotifier
 import com.melendez.caelum.util.settings.DarkThemePreference
 import com.melendez.caelum.util.settings.PreferenceUtil
 import com.melendez.caelum.util.settings.paletteStyles
@@ -83,6 +86,9 @@ import com.melendez.caelum.util.settings.paletteStyles
 @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
 class MainActivity : AppCompatActivity() {
     private val TAG = "Melendez"
+
+    /** Session a notification asked to open, consumed by the Compose navigation below */
+    private val openChatRequest = mutableStateOf<Long?>(null)
 
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -113,6 +119,7 @@ class MainActivity : AppCompatActivity() {
         window.isNavigationBarContrastEnforced = false
 
         askNotificationPermission()
+        consumeChatIntent(intent)
         // Get FCM token; Firebase is optional while the project is not wired up to Google services
         try {
             FirebaseMessaging.getInstance().token.addOnCompleteListener(OnCompleteListener { task ->
@@ -236,6 +243,12 @@ class MainActivity : AppCompatActivity() {
                                 val navigator = remember(navigationState, haptics) {
                                     Navigator(navigationState) { haptics?.tap() }
                                 }
+                                val openChatSessionId = openChatRequest.value
+                                LaunchedEffect(openChatSessionId) {
+                                    val sessionId = openChatSessionId ?: return@LaunchedEffect
+                                    navigator.navigate(Screens.Prophets(sessionId = sessionId))
+                                    openChatRequest.value = null
+                                }
                                 val entryProvider = entryProvider {
                                     entry<Screens.Guide> { Guide(navigator = navigator) }
                                     entry<Screens.Main> { MainScreen(navigator = navigator) }
@@ -285,7 +298,11 @@ class MainActivity : AppCompatActivity() {
                                                         ProtectedScreen.PROPHETS in protectedScreens,
                                                 onCancel = { navigator.goBack() },
                                             ) {
-                                                Prophets(navigator = navigator, examId = key.examId)
+                                                Prophets(
+                                                    navigator = navigator,
+                                                    examId = key.examId,
+                                                    sessionId = key.sessionId
+                                                )
                                             }
                                         }
                                     }
@@ -313,5 +330,18 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        consumeChatIntent(intent)
+    }
+
+    /** Reads the "open this conversation" request carried by a reply notification */
+    private fun consumeChatIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(ChatNotifier.EXTRA_OPEN_CHAT, false) != true) return
+        openChatRequest.value = intent.getLongExtra(ChatNotifier.EXTRA_SESSION_ID, 0L)
+        intent.removeExtra(ChatNotifier.EXTRA_OPEN_CHAT)
     }
 }

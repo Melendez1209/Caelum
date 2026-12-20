@@ -232,6 +232,12 @@ class PreferenceUtil(application: Application) : AndroidViewModel(application) {
             repository.updateShareAuth(enabled)
         }
     }
+
+    fun setChatNotificationEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.updateChatNotificationEnabled(enabled)
+        }
+    }
 }
 
 data class DarkThemePreference(

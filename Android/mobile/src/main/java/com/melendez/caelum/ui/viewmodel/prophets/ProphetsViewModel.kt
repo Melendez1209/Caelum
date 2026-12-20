@@ -14,10 +14,17 @@ import com.melendez.caelum.util.llm.LlmErrorKind
 import com.melendez.caelum.util.llm.LlmMessage
 import com.melendez.caelum.util.llm.LlmResult
 import com.melendez.caelum.util.llm.completeWithNetworkRetry
+import com.melendez.caelum.util.notification.ChatKeepAliveService
+import com.melendez.caelum.util.notification.ChatNotifier
+import com.melendez.caelum.util.notification.replyNotificationText
 import com.mikepenz.markdown.model.State
 import com.mikepenz.markdown.model.parseMarkdown
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -49,6 +56,15 @@ class ProphetsViewModel(
     private var persistedMessages: List<ChatMessage> = emptyList()
     private var currentExamId: Long = 0L
 
+    /** Tokens of the chat composables currently resumed, so an off-screen reply can be notified */
+    private val visibleTokens = mutableSetOf<Any>()
+
+    /** Set by [stop] so a user-requested cancellation is told apart from a cleared ViewModel */
+    private var stopRequested = false
+
+    /** Completed once the initial session has been chosen, so [openSession] cannot race it */
+    private val initialSessionResolved = CompletableDeferred<Unit>()
+
     /** A network failure is retried this many times before the reply is given up on */
     private val maxRetries = 2
 
@@ -68,8 +84,12 @@ class ProphetsViewModel(
             }
         }
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isConfigured = deps.llmService.isConfigured())
-            selectSession(resolveInitialSession())
+            try {
+                _uiState.value = _uiState.value.copy(isConfigured = deps.llmService.isConfigured())
+                selectSessionInternal(resolveInitialSession())
+            } finally {
+                initialSessionResolved.complete(Unit)
+            }
         }
         viewModelScope.launch {
             deps.chatRepository.sessions.collect { sessions ->
@@ -112,24 +132,38 @@ class ProphetsViewModel(
     }
 
     fun selectSession(sessionId: Long) {
+        viewModelScope.launch { selectSessionInternal(sessionId) }
+    }
+
+    /**
+     * Opens a specific session, e.g. after a notification tap. Waits for the initial selection so
+     * it cannot overwrite the session the student asked for.
+     */
+    fun openSession(sessionId: Long) {
         if (sessionId == 0L) return
         viewModelScope.launch {
-            val session = deps.chatRepository.getSession(sessionId) ?: return@launch
-            if (sessionId != _uiState.value.currentSessionId) {
-                // Message ids are session-scoped in the cache; drop the previous session's ASTs.
-                markdownCache.clear()
-                parsingIds.clear()
-            }
-            currentExamId = session.examId ?: 0L
-            deps.settingsRepository.updateCurrentChatSession(sessionId)
-            _uiState.value = _uiState.value.copy(
-                currentSessionId = sessionId,
-                currentTitle = session.title,
-                showSessions = false,
-                message = null
-            )
-            observeMessages(sessionId)
+            initialSessionResolved.await()
+            selectSessionInternal(sessionId)
         }
+    }
+
+    private suspend fun selectSessionInternal(sessionId: Long) {
+        if (sessionId == 0L) return
+        val session = deps.chatRepository.getSession(sessionId) ?: return
+        if (sessionId != _uiState.value.currentSessionId) {
+            // Message ids are session-scoped in the cache; drop the previous session's ASTs.
+            markdownCache.clear()
+            parsingIds.clear()
+        }
+        currentExamId = session.examId ?: 0L
+        deps.settingsRepository.updateCurrentChatSession(sessionId)
+        _uiState.value = _uiState.value.copy(
+            currentSessionId = sessionId,
+            currentTitle = session.title,
+            showSessions = false,
+            message = null
+        )
+        observeMessages(sessionId)
     }
 
     fun renameSession(sessionId: Long, title: String) {
@@ -159,6 +193,7 @@ class ProphetsViewModel(
         val sessionId = _uiState.value.currentSessionId
         if (text.isEmpty() || sessionId == 0L || _uiState.value.isGenerating) return
 
+        stopRequested = false
         generateJob = viewModelScope.launch {
             // Re-check at send time: settings may have changed since the screen opened. When the
             // assistant is not configured, keep the draft, show a hint and leave no error bubble.
@@ -175,6 +210,19 @@ class ProphetsViewModel(
                 streamingText = "",
                 message = null
             )
+
+            // Keep the process in the foreground while the reply streams, so switching away from
+            // the chat does not let the system kill the generation. Best effort: if the platform
+            // refuses to start the service, the generation still proceeds.
+            try {
+                ChatKeepAliveService.start(getApplication(), sessionId)
+            } catch (_: Exception) {
+                // Ignore: the keep-alive is an optimisation, not a requirement
+            }
+
+            // How the reply ended, captured here so the notification is posted after the answer
+            // has been persisted and the student can open it straight away
+            var outcome: ReplyOutcome? = null
 
             try {
                 val isFirst = deps.chatRepository.getMessagesSync(sessionId).isEmpty()
@@ -235,8 +283,16 @@ class ProphetsViewModel(
                 if (result.isSuccess) {
                     maybeGenerateTitle(sessionId)
                 }
+
+                outcome = ReplyOutcome(result.isSuccess, result.content, result.errorKind)
             } catch (_: CancellationException) {
                 val partial = _uiState.value.streamingText
+                // A cancellation that did not come from the stop button means the ViewModel is
+                // going away; there is nobody to notify. Set this before the writes below, which
+                // can themselves be interrupted by the cancellation.
+                if (stopRequested) {
+                    outcome = ReplyOutcome(false, partial.orEmpty(), LlmErrorKind.CANCELLED)
+                }
                 if (!partial.isNullOrBlank()) {
                     deps.chatRepository.addMessage(sessionId, "assistant", partial)
                     deps.chatRepository.touchSession(sessionId)
@@ -246,10 +302,21 @@ class ProphetsViewModel(
                     message = deps.strings.get(R.string.llm_error_unknown) +
                             (e.message?.let { ": $it" } ?: "")
                 )
+                outcome = ReplyOutcome(false, "", LlmErrorKind.UNKNOWN)
             } finally {
                 _uiState.value = _uiState.value.copy(isGenerating = false, streamingText = null)
                 renderMessages()
                 generateJob = null
+                val finished = outcome
+                if (finished != null) {
+                    // The job may already be cancelled, so the notification must not run in the
+                    // cancelled context. Post it before dropping the foreground state, so the
+                    // process is still alive when the notification is handed to the system.
+                    withContext(NonCancellable) {
+                        maybeNotifyReplyFinished(sessionId, finished)
+                    }
+                }
+                ChatKeepAliveService.stop(getApplication())
             }
         }
     }
@@ -258,9 +325,38 @@ class ProphetsViewModel(
         // Cancel the coroutine first so the client sees a cancelled job, then cancel the blocking
         // OkHttp call explicitly: a blocked read ignores coroutine cancellation and would otherwise
         // keep producing tokens.
+        stopRequested = true
         generateJob?.cancel()
         generateJob = null
         deps.llmService.cancelActive()
+    }
+
+    /** Marks the chat screen as resumed or paused, keyed by a per-composition token */
+    fun setScreenVisible(token: Any, visible: Boolean) {
+        if (visible) visibleTokens += token else visibleTokens -= token
+    }
+
+    private fun isChatVisible(): Boolean = visibleTokens.isNotEmpty()
+
+    /**
+     * Posts a notification when a reply ends while the student is away from the chat. Silently
+     * skipped when the switch is off, when the chat is on screen, or when there is no session.
+     */
+    private suspend fun maybeNotifyReplyFinished(sessionId: Long, outcome: ReplyOutcome) {
+        if (isChatVisible()) return
+        val settings = deps.settingsRepository.currentSettings() ?: return
+        if (!settings.chatNotificationEnabled) return
+
+        val session = deps.chatRepository.getSession(sessionId)
+        val title = session?.title?.takeIf { it.isNotBlank() }
+            ?: deps.strings.get(R.string.prophets)
+        val text = replyNotificationText(
+            content = outcome.content,
+            success = outcome.success,
+            cancelled = outcome.errorKind == LlmErrorKind.CANCELLED,
+            strings = deps.strings
+        )
+        ChatNotifier.show(getApplication(), sessionId, title, text)
     }
 
     /**
@@ -281,6 +377,7 @@ class ProphetsViewModel(
             val generated = try {
                 deps.llmService.generateTitle(seed)
             } catch (_: Exception) {
+                ensureActive()
                 ""
             }
             val title = generated.ifBlank { seed.take(40) }
@@ -377,3 +474,10 @@ class ProphetsViewModel(
         return if (result.message.isNotBlank()) "$base: ${result.message}" else base
     }
 }
+
+/** How a reply ended, used to pick the notification body after the answer is persisted */
+private data class ReplyOutcome(
+    val success: Boolean,
+    val content: String,
+    val errorKind: LlmErrorKind?
+)

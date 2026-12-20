@@ -162,6 +162,8 @@
     <string name="user_type">用户类型</string>
     <string name="region">地区</string>
     <string name="subjects">学科</string>
+    <string name="settings_chat_notifications">先知回答通知</string>
+    <string name="settings_chat_notifications_desc">不在对话页时，回答完成或中断会通知你</string>
 
     <!-- Privacy -->
     <string name="privacy_settings">隐私</string>
@@ -278,6 +280,12 @@
     <string name="llm_delete_provider_confirm">删除 %1$s？其 API 密钥将从本机移除。</string>
     <string name="llm_intro_title">启用 AI 助手</string>
     <string name="llm_intro_desc">先知可以分析你的考试并解答问题。添加模型提供商和 API 密钥即可开始，也可以稍后在设置中再添加。</string>
+    <string name="llm_notification_channel_name">先知回答</string>
+    <string name="llm_notification_reply_ready">回答已完成</string>
+    <string name="llm_notification_stopped">回答已停止</string>
+    <string name="llm_notification_failed">回答失败</string>
+    <string name="llm_progress_channel_name">先知回答中</string>
+    <string name="llm_progress_text">正在生成回答…</string>
 
     <!-- AI summary cards -->
     <string name="ai_summary_overview_title">整体学情</string>
