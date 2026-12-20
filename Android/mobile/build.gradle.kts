@@ -1,7 +1,8 @@
 plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.plugin.compose")
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
     id("com.google.devtools.ksp")
+    id("com.google.gms.google-services")
     id("org.jetbrains.kotlin.plugin.serialization") version "2.5.0"
 }
 android {
@@ -60,7 +61,6 @@ kotlin {
 
 dependencies {
 
-    implementation(libs.androidx.compose.animation)
     implementation(libs.core.ktx)
     implementation(libs.coil.compose)
     implementation(libs.okhttp)
@@ -71,7 +71,9 @@ dependencies {
     implementation(libs.material.icons.extended)
     implementation(libs.material)
 
+    implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth.ktx)
+    implementation(libs.firebase.analytics)
     implementation(libs.firebase.messaging.ktx)
     implementation(libs.play.services.auth)
     implementation(libs.play.services.ads)
@@ -109,16 +111,4 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.mockito.core)
-}
-
-// Firebase is not wired up yet: the Google services plugin is only applied when a
-// google-services.json matching this application id is present, so a clean checkout builds without
-// one. Keep the literal in step with the applicationId in defaultConfig.
-val googleServicesFile = file("google-services.json")
-val configuredPackage = Regex("\"package_name\"\\s*:\\s*\"([^\"]+)\"")
-    .find(googleServicesFile.takeIf { it.isFile }?.readText() ?: "")
-    ?.groupValues
-    ?.get(1)
-if (configuredPackage == "com.melendez.caelum") {
-    apply(plugin = "com.google.gms.google-services")
 }
