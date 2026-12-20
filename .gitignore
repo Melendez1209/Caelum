@@ -83,3 +83,8 @@ hvigor/
 *.tmp
 *.temp
 *.bak
+
+# Agent skills installed locally by the skills CLI
+.agents/skills/
+skills-lock.json
+
