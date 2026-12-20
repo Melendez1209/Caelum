@@ -74,6 +74,8 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth.ktx)
     implementation(libs.firebase.analytics)
+    implementation(libs.firebase.appcheck)
+    implementation(libs.firebase.appcheck.playintegrity)
     implementation(libs.firebase.messaging.ktx)
     implementation(libs.credentials)
     implementation(libs.credentials.play.services.auth)
@@ -110,6 +112,7 @@ dependencies {
     implementation(libs.material3.window.size.class1)
 
     debugImplementation(libs.ui.tooling)
+    debugImplementation(libs.firebase.appcheck.debug)
 
     testImplementation(libs.junit)
     testImplementation(libs.mockito.core)

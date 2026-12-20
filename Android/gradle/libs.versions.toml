@@ -23,6 +23,7 @@ room = "2.8.5"
 
 # Firebase and Google services
 firebaseAuthKtx = "23.2.1"
+firebaseAppCheck = "20.1.1"
 firebaseMessagingKtx = "24.1.2"
 googleServices = "4.6.0"
 playServicesAds = "25.6.0"
@@ -90,6 +91,9 @@ room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "
 # Firebase and Google services
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
 firebase-analytics = { module = "com.google.firebase:firebase-analytics" }
+firebase-appcheck = { module = "com.google.firebase:firebase-appcheck", version.ref = "firebaseAppCheck" }
+firebase-appcheck-debug = { module = "com.google.firebase:firebase-appcheck-debug", version.ref = "firebaseAppCheck" }
+firebase-appcheck-playintegrity = { module = "com.google.firebase:firebase-appcheck-playintegrity", version.ref = "firebaseAppCheck" }
 firebase-auth-ktx = { group = "com.google.firebase", name = "firebase-auth-ktx", version.ref = "firebaseAuthKtx" }
 firebase-messaging-ktx = { group = "com.google.firebase", name = "firebase-messaging-ktx", version.ref = "firebaseMessagingKtx" }
 google-services = { group = "com.google.gms", name = "google-services", version.ref = "googleServices" }

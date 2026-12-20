@@ -9,6 +9,9 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.google.android.gms.ads.MobileAds
+import com.google.firebase.appcheck.FirebaseAppCheck
+import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
+import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
 import com.melendez.caelum.util.AppOpenAdManager
 import com.melendez.caelum.util.biometric.AppLockLifecycleObserver
 import com.melendez.caelum.util.biometric.AppLockState
@@ -36,6 +39,8 @@ class App : Application() {
     override fun onCreate() {
 
         super.onCreate()
+
+        initializeAppCheck()
 
         // Locking the device drops the biometric unlock immediately, so returning to the app asks
         // again even when the pause was short
@@ -73,6 +78,28 @@ class App : Application() {
                 Log.e(TAG, "Ad initialization failed: ${e.message}", e)
             }
         }
+    }
+
+    /**
+     * Installs the App Check provider before any Firebase service is used, so that Auth requests
+     * carry an attestation token. The debug provider only exists in debug builds, so the release
+     * branch is guarded by BuildConfig. DEBUG and stripped by R8
+     */
+    private fun initializeAppCheck() {
+        val appCheck = runCatching { FirebaseAppCheck.getInstance() }.getOrNull() ?: run {
+            Log.d(TAG, "Firebase is not configured, skipping App Check")
+            return
+        }
+        runCatching {
+            appCheck.installAppCheckProviderFactory(
+                if (BuildConfig.DEBUG) {
+                    DebugAppCheckProviderFactory.getInstance()
+                } else {
+                    PlayIntegrityAppCheckProviderFactory.getInstance()
+                }
+            )
+            Log.d(TAG, "App Check provider installed")
+        }.onFailure { Log.w(TAG, "App Check provider installation failed", it) }
     }
 
     private fun initializeDatabase() {
