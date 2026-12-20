@@ -6,17 +6,19 @@ import android.app.Activity
 import android.content.Context
 import android.util.Log
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.credentials.CredentialManager
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.google.android.gms.auth.api.signin.GoogleSignIn
-import com.google.android.gms.auth.api.signin.GoogleSignInAccount
-import com.google.android.gms.auth.api.signin.GoogleSignInClient
-import com.google.android.gms.auth.api.signin.GoogleSignInOptions
-import com.google.android.gms.common.api.ApiException
-import com.google.android.gms.tasks.Task
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.OAuthProvider
+import com.melendez.caelum.R
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -96,15 +98,27 @@ class SignInViewModel : ViewModel() {
         }
     }
 
-    fun handleGoogleSignInResult(task: Task<GoogleSignInAccount>) {
+    fun signInWithGoogle(context: Context) {
         viewModelScope.launch {
             try {
                 _isLoading.value = true
                 _errorMessage.value = null
 
                 val auth = this@SignInViewModel.auth ?: return@launch
-                val account = task.getResult(ApiException::class.java)
-                val idToken = account.idToken
+                val credentialManager = CredentialManager.create(context)
+                val googleIdOption = GetGoogleIdOption.Builder()
+                    .setFilterByAuthorizedAccounts(false)
+                    .setServerClientId(context.getString(R.string.default_web_client_id))
+                    .build()
+                val request = GetCredentialRequest.Builder()
+                    .addCredentialOption(googleIdOption)
+                    .build()
+
+                val response = credentialManager.getCredential(
+                    context = context,
+                    request = request
+                )
+                val idToken = (response.credential as? GoogleIdTokenCredential)?.idToken
 
                 if (idToken != null) {
                     val credential = GoogleAuthProvider.getCredential(idToken, null)
@@ -113,10 +127,22 @@ class SignInViewModel : ViewModel() {
                 } else {
                     _errorMessage.value = "Google login failed. Please try again later."
                 }
-            } catch (e: Exception) {
+            } catch (e: GetCredentialCancellationException) {
+                // The user backed out of the account picker
+                Log.d("SignInViewModel", "Google sign-in cancelled")
+            } catch (e: NoCredentialException) {
+                // No Google account is available on the device, or the provider returned no
+                // credential; the email and password form remains the fallback
+                Log.w("SignInViewModel", "No Google credential available", e)
+                _errorMessage.value = "No Google account available on this device"
+            } catch (e: GetCredentialException) {
                 Log.e("SignInViewModel", "Google login failed.", e)
                 _errorMessage.value =
                     e.localizedMessage ?: "Google login failed. Please try again later."
+            } catch (e: Exception) {
+                Log.e("SignInViewModel", "Google login failed.", e)
+                _errorMessage.value =
+                    e.localizedMessage ?: "Google login failed, please try again later."
             } finally {
                 _isLoading.value = false
             }
@@ -164,14 +190,5 @@ class SignInViewModel : ViewModel() {
 
     fun clearError() {
         _errorMessage.value = null
-    }
-
-    fun getGoogleSignInClient(context: Context): GoogleSignInClient {
-        val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
-            .requestIdToken("884248348428-jj48bma61m76cq028tru1kffnqcii266.apps.googleusercontent.com")
-            .requestEmail()
-            .build()
-
-        return GoogleSignIn.getClient(context, gso)
     }
 }

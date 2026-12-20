@@ -2,10 +2,7 @@
 
 package com.melendez.caelum.ui.screens
 
-import android.app.Activity
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,7 +59,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.melendez.caelum.R
 import com.melendez.caelum.ui.components.LocalScreenType
 import com.melendez.caelum.ui.components.SharedTopBar
@@ -83,19 +79,6 @@ fun Signin(navigator: Navigator) {
 
     // Whether the registration mode is active
     var isRegisterMode by remember { mutableStateOf(false) }
-
-    // Google sign-in launcher
-    val googleSignInLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            val task = GoogleSignIn.getSignedInAccountFromIntent(result.data)
-            viewModel.handleGoogleSignInResult(task)
-        } else {
-            // Login cancelled or failed
-            Toast.makeText(context, "Google login cancelled", Toast.LENGTH_SHORT).show()
-        }
-    }
 
     // Process after successful login
     LaunchedEffect(isSuccessful) {
@@ -232,10 +215,7 @@ fun Signin(navigator: Navigator) {
                     item {
                         // Google sign-in button
                         ElevatedButton(
-                            onClick = {
-                                val googleSignInClient = viewModel.getGoogleSignInClient(context)
-                                googleSignInLauncher.launch(googleSignInClient.signInIntent)
-                            },
+                            onClick = { viewModel.signInWithGoogle(context) },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 8.dp),
