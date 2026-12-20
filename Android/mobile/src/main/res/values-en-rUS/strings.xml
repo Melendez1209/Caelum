@@ -210,7 +210,7 @@
     <string name="get_started">Get started</string>
 
     <!-- About -->
-    <string name="readme" translatable="false">README</string>
+
     <string name="release">Latest release</string>
     <string name="release_desc">Look for changelogs and new versions</string>
     <string name="github_issue">GitHub issue</string>
