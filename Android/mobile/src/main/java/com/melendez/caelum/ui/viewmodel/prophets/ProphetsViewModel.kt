@@ -13,6 +13,7 @@ import com.melendez.caelum.util.llm.ExamContextBuilder
 import com.melendez.caelum.util.llm.LlmErrorKind
 import com.melendez.caelum.util.llm.LlmMessage
 import com.melendez.caelum.util.llm.LlmResult
+import com.melendez.caelum.util.llm.completeWithNetworkRetry
 import com.mikepenz.markdown.model.State
 import com.mikepenz.markdown.model.parseMarkdown
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Drives the assistant chat: session management, history, streaming replies and the exam context
@@ -46,6 +48,12 @@ class ProphetsViewModel(
     private var titleJob: Job? = null
     private var persistedMessages: List<ChatMessage> = emptyList()
     private var currentExamId: Long = 0L
+
+    /** A network failure is retried this many times before the reply is given up on */
+    private val maxRetries = 2
+
+    /** Base delay before the first retry, doubling for each subsequent attempt */
+    private val retryBaseDelayMs = 1_000L
 
     /** Parsed Markdown ASTs keyed by message id, reused when a scrolled-off row is recomposed. */
     private val markdownCache = mutableMapOf<Long, State>()
@@ -181,15 +189,27 @@ class ProphetsViewModel(
                 // score data as soon as the student asks a follow-up question.
                 val context = buildContext()
 
-                val result = deps.llmService.complete(
-                    history = history,
-                    context = context,
-                    includeSystemPrompt = isFirst,
-                    progress = { delta ->
-                        _uiState.value = _uiState.value.copy(
-                            streamingText = _uiState.value.streamingText.orEmpty() + delta
-                        )
+                val result = completeWithNetworkRetry(
+                    maxRetries = maxRetries,
+                    onRetry = { retry ->
+                        // Start the next attempt from a clean bubble so the partial text of the
+                        // failed one is not mixed into the retry
+                        _uiState.value = _uiState.value.copy(streamingText = "")
                         renderMessages()
+                        delay((retryBaseDelayMs * retry).milliseconds)
+                    },
+                    attempt = {
+                        deps.llmService.complete(
+                            history = history,
+                            context = context,
+                            includeSystemPrompt = isFirst,
+                            progress = { delta ->
+                                _uiState.value = _uiState.value.copy(
+                                    streamingText = _uiState.value.streamingText.orEmpty() + delta
+                                )
+                                renderMessages()
+                            }
+                        )
                     }
                 )
 
