@@ -3,6 +3,11 @@
 package com.melendez.caelum.ui.screens
 
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,6 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -80,6 +86,10 @@ fun Signin(navigator: Navigator) {
     // Whether the registration mode is active
     var isRegisterMode by remember { mutableStateOf(false) }
 
+    // Registration step: 0 asks for email and password, 1 asks for the password again
+    var registerStep by remember { mutableIntStateOf(0) }
+    val passwordMismatchMessage = stringResource(R.string.password_mismatch)
+
     // Process after successful login
     LaunchedEffect(isSuccessful) {
         if (isSuccessful) {
@@ -89,6 +99,7 @@ fun Signin(navigator: Navigator) {
                 if (isRegisterMode) "Registration successful" else "Login successful",
                 Toast.LENGTH_SHORT
             ).show()
+            viewModel.consumeSuccess()
             navigator.goBack()
         }
     }
@@ -150,11 +161,23 @@ fun Signin(navigator: Navigator) {
                         LoginForm(
                             viewModel = viewModel,
                             isRegisterMode = isRegisterMode,
+                            registerStep = registerStep,
                             onSubmit = {
-                                if (isRegisterMode) {
+                                if (!isRegisterMode) {
+                                    viewModel.signInWithEmailPassword()
+                                } else if (registerStep == 0) {
+                                    registerStep = 1
+                                } else if (
+                                    viewModel.passwordState.text.toString() ==
+                                    viewModel.confirmPasswordState.text.toString()
+                                ) {
                                     viewModel.signUpWithEmailPassword()
                                 } else {
-                                    viewModel.signInWithEmailPassword()
+                                    Toast.makeText(
+                                        context,
+                                        passwordMismatchMessage,
+                                        Toast.LENGTH_LONG
+                                    ).show()
                                 }
                             },
                             modifier = Modifier.padding(horizontal = 16.dp)
@@ -184,7 +207,12 @@ fun Signin(navigator: Navigator) {
                                 text = stringResource(if (isRegisterMode) R.string.has_account else R.string.no_account),
                                 style = MaterialTheme.typography.bodyMedium
                             )
-                            TextButton(onClick = { isRegisterMode = !isRegisterMode }) {
+                            TextButton(
+                                onClick = {
+                                    isRegisterMode = !isRegisterMode
+                                    registerStep = 0
+                                }
+                            ) {
                                 Text(
                                     text = stringResource(if (isRegisterMode) R.string.sign_in else R.string.sign_up),
                                     color = MaterialTheme.colorScheme.primary
@@ -276,6 +304,7 @@ fun Signin(navigator: Navigator) {
 fun LoginForm(
     viewModel: SignInViewModel,
     isRegisterMode: Boolean,
+    registerStep: Int,
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -342,7 +371,43 @@ fun LoginForm(
             }
         )
 
-        // Login/registration button
+        // Confirm password field, animated in after the first registration step
+        AnimatedVisibility(
+            visible = isRegisterMode && registerStep > 0,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
+        ) {
+            OutlinedSecureTextField(
+                state = viewModel.confirmPasswordState,
+                label = { Text(stringResource(R.string.confirm_password)) },
+                placeholder = { Text(stringResource(R.string.password_hint)) },
+                leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+                trailingIcon = {
+                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                        Icon(
+                            imageVector = if (passwordVisible) Icons.Filled.Visibility
+                            else Icons.Filled.VisibilityOff,
+                            contentDescription = if (passwordVisible) "Hide password"
+                            else "Show password"
+                        )
+                    }
+                },
+                textObfuscationMode = if (passwordVisible) TextObfuscationMode.Visible
+                else TextObfuscationMode.System,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Password,
+                    imeAction = ImeAction.Done
+                ),
+                onKeyboardAction = {
+                    focusManager.clearFocus()
+                    onSubmit()
+                }
+            )
+        }
+
         Button(
             onClick = {
                 focusManager.clearFocus()
@@ -353,7 +418,13 @@ fun LoginForm(
                 .padding(vertical = 16.dp)
         ) {
             Text(
-                text = stringResource(if (isRegisterMode) R.string.register_with_email else R.string.email_sign_in),
+                text = stringResource(
+                    when {
+                        !isRegisterMode -> R.string.email_sign_in
+                        registerStep == 0 -> R.string.next
+                        else -> R.string.sign_up
+                    }
+                ),
                 modifier = Modifier.padding(vertical = 4.dp)
             )
         }

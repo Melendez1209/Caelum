@@ -95,6 +95,8 @@
     <string name="email">Email</string>
     <string name="email_hint">Enter your email</string>
     <string name="password_hint">Enter your password</string>
+    <string name="confirm_password">Confirm password</string>
+    <string name="password_mismatch">Passwords do not match</string>
     <string name="forgot_password">Forgot password?</string>
     <string name="no_account">Don\'t have an account?</string>
     <string name="has_account">Already have an account?</string>

@@ -96,6 +96,8 @@
     <string name="email">邮箱</string>
     <string name="email_hint">请输入您的邮箱</string>
     <string name="password_hint">请输入您的密码</string>
+    <string name="confirm_password">确认密码</string>
+    <string name="password_mismatch">两次输入的密码不一致</string>
     <string name="forgot_password">忘记密码？</string>
     <string name="no_account">还没有账号？</string>
     <string name="has_account">已有账号？</string>

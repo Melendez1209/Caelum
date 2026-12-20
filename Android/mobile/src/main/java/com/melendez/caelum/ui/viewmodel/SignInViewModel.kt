@@ -44,6 +44,7 @@ class SignInViewModel : ViewModel() {
 
     val emailState = TextFieldState()
     val passwordState = TextFieldState()
+    val confirmPasswordState = TextFieldState()
 
     fun signInWithEmailPassword() {
         viewModelScope.launch {
@@ -190,5 +191,13 @@ class SignInViewModel : ViewModel() {
 
     fun clearError() {
         _errorMessage.value = null
+    }
+
+    /**
+     * Clears the success flag after the screen has shown the confirmation, so re-entering the
+     * screen does not replay the "signed in" message
+     */
+    fun consumeSuccess() {
+        _isSuccessful.value = false
     }
 }
