@@ -143,17 +143,17 @@ fun LlmSettings(navigator: Navigator) {
         LlmProviderEditor(onDismiss = { showEditor = false })
     }
 
-    deleteTarget?.let { target ->
+    deleteTarget?.let { (val id, val name) ->
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
             title = { Text(text = stringResource(R.string.llm_delete_provider)) },
             text = {
-                Text(text = stringResource(R.string.llm_delete_provider_confirm, target.name))
+                Text(text = stringResource(R.string.llm_delete_provider_confirm, name))
             },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        viewModel.delete(target.id)
+                        viewModel.delete(id)
                         deleteTarget = null
                     }
                 ) {
@@ -229,7 +229,6 @@ private fun ProviderRow(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ModelSelector(
     provider: LlmProviderUi,
