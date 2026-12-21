@@ -151,10 +151,10 @@ class MainActivity : AppCompatActivity() {
 
             val isSystemInDarkTheme = isSystemInDarkTheme()
             // Current dark theme settings that should be used
-            val darkThemePreference = settings?.let {
+            val darkThemePreference = settings?.let { (val darkThemeValue, val contrastLevel) ->
                 DarkThemePreference(
-                    darkThemeValue = it.darkThemeValue,
-                    contrastLevel = it.contrastLevel
+                    darkThemeValue = darkThemeValue,
+                    contrastLevel = contrastLevel
                 )
             } ?: DarkThemePreference()
             val isDarkTheme = darkThemePreference.isDarkTheme(isSystemInDarkTheme)
