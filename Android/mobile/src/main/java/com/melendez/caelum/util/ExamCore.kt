@@ -135,6 +135,41 @@ fun snappedScore(fraction: Float, fullMark: String): String {
     return formatScoreInput(rounded.toString())
 }
 
+/**
+ * Number of whole-mark stops on the integer wheel of a score field, counting from 0 up to the
+ * whole part of [fullMark] inclusive, so 150 marks give 151 stops. Returns `0` when [fullMark] is
+ * blank, unparsable or not positive, letting the caller disable the wheel instead of building one
+ * with no options.
+ */
+fun scoreIntegerCount(fullMark: String): Int {
+    val fullValue = parseScoreOrNull(fullMark) ?: return 0
+    if (fullValue <= 0f) return 0
+    return fullValue.toInt() + 1
+}
+
+/** Whole-mark part of [mark], or `0` when it is blank or unparsable. */
+fun scoreIntegerPart(mark: String): Int = parseScoreOrNull(mark)?.toInt() ?: 0
+
+/**
+ * Whether [mark] carries a half point, i.e. its fractional digit is 5. Returns `0` when [mark] is
+ * blank or unparsable, so the fraction wheel always has a valid stop to rest on.
+ */
+fun scoreHalfPart(mark: String): Int {
+    val value = parseScoreOrNull(mark) ?: return 0
+    return if (value != value.toInt().toFloat()) 1 else 0
+}
+
+/** The score string for [integer] whole marks plus [half] (0 or 1) half point. */
+fun scoreValueOf(integer: Int, half: Int): String =
+    if (half == 1) "$integer.5" else integer.toString()
+
+/**
+ * Whether a half point may be added to [integer] without exceeding [fullMark]. A whole full mark
+ * rejects the half point at its top stop, while a full mark such as `150.5` still allows it at 150.
+ */
+fun scoreHalfAllowed(integer: Int, fullMark: String): Boolean =
+    parseScoreOrNull(fullMark)?.let { integer.toFloat() < it } ?: false
+
 /** Why a set of input rows cannot be saved yet. */
 enum class ScoreValidation {
     /** Every ticked row is usable and at least one mark has been typed. */

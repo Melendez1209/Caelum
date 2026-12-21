@@ -44,6 +44,11 @@
     <string name="discard">放棄</string>
     <string name="no_mark_entered">尚未錄入任何分數，無法儲存。</string>
     <string name="mark_exceeds_full">分數不可超過滿分。</string>
+    <string name="scroll_input">滾輪輸入</string>
+    <string name="keyboard_input">鍵盤輸入</string>
+    <string name="not_entered">未輸入</string>
+    <string name="scroll_integer_description">分數的整數部分，從 0 到 %1$s</string>
+    <string name="scroll_fraction_description">分數的小數部分，0 或 5</string>
     <string name="delete_exam_message">該場考試及其所有分數將被永久刪除。</string>
     <string name="no_search_result">沒有符合的考試</string>
     <string name="history_average">歷史平均</string>

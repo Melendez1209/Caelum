@@ -43,6 +43,11 @@
     <string name="discard">Discard</string>
     <string name="no_mark_entered">Enter at least one mark before saving.</string>
     <string name="mark_exceeds_full">A mark cannot exceed its full mark.</string>
+    <string name="scroll_input">Scroll input</string>
+    <string name="keyboard_input">Keyboard input</string>
+    <string name="not_entered">Not entered</string>
+    <string name="scroll_integer_description">Integer part of the mark, from 0 to %1$s</string>
+    <string name="scroll_fraction_description">Half-point part of the mark: 0 or 5</string>
     <string name="delete_exam_message">The exam and all of its scores will be permanently deleted.</string>
     <string name="no_search_result">No matching exams</string>
     <string name="history_average">Historical average</string>

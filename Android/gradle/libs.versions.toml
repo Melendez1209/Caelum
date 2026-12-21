@@ -8,7 +8,7 @@ appcompat = "1.8.0"
 composeBom = "2026.12.00"
 firebaseBom = "35.3.0"
 ui = "1.14.0-alpha02"
-material3 = "1.6.0-alpha02"
+material3 = "1.6.0-alpha03"
 materialIconsExtended = "1.7.8"
 
 # Activity and lifecycle
