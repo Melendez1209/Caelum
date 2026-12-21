@@ -170,6 +170,9 @@
     <string name="subjects">Subjects</string>
     <string name="settings_chat_notifications">Assistant reply notifications</string>
     <string name="settings_chat_notifications_desc">Notify when a reply finishes or is interrupted while you are away from the chat</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_push_notifications">Push notifications</string>
+    <string name="settings_push_notifications_desc">Receive exam reminders and app announcements</string>
 
     <!-- Privacy -->
     <string name="privacy_settings">Privacy</string>
@@ -294,6 +297,12 @@
     <string name="llm_notification_reply_ready">Reply ready</string>
     <string name="llm_notification_stopped">Generation stopped</string>
     <string name="llm_notification_failed">Reply failed</string>
+    <string name="push_channel_id" translatable="false">fcm_default_channel</string>
+    <string name="push_channel_name">Updates and reminders</string>
+    <string name="push_channel_description">Exam reminders and app announcements</string>
+    <string name="push_title_exam">Exam reminder</string>
+    <string name="push_title_announcement">Caelum update</string>
+    <string name="push_title_generic">Caelum</string>
     <string name="llm_progress_channel_name">Assistant generation</string>
     <string name="llm_progress_text">Generating a reply…</string>
 

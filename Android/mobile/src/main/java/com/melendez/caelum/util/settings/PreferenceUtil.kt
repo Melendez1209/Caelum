@@ -15,6 +15,8 @@ import com.melendez.caelum.data.entity.Settings
 import com.melendez.caelum.data.repository.SettingsRepository
 import com.melendez.caelum.util.HistoryViewMode
 import com.melendez.caelum.util.biometric.toProtectedScreenString
+import com.melendez.caelum.util.notification.PushPreferences
+import com.melendez.caelum.util.notification.PushTopics
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
@@ -106,6 +108,7 @@ class PreferenceUtil(application: Application) : AndroidViewModel(application) {
         onTextChanged = { text -> updateRegion(text.toString()) }
     )
     private var regionLoaded = false
+    private var pushStateLoaded = false
 
     init {
         val settingsDao = AppDatabase.getDatabase(application).settingsDao()
@@ -113,6 +116,13 @@ class PreferenceUtil(application: Application) : AndroidViewModel(application) {
         settings = repository.settings
         viewModelScope.launch {
             settings.collect { stored ->
+                if (stored != null && !pushStateLoaded) {
+                    pushStateLoaded = true
+                    // The messaging service reads the cache synchronously, so seed it from the table
+                    // and make the topic match whatever the student last chose
+                    PushPreferences.cacheEnabled(getApplication(), stored.pushNotificationEnabled)
+                    PushTopics.apply(stored.pushNotificationEnabled)
+                }
                 if (!regionLoaded && stored != null) {
                     regionLoaded = true
                     if (stored.region.isNotEmpty()) {
@@ -237,6 +247,13 @@ class PreferenceUtil(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repository.updateChatNotificationEnabled(enabled)
         }
+    }
+
+    fun setPushNotificationEnabled(enabled: Boolean) {
+        // The messaging service reads the cache synchronously, before any settings flow is collected
+        PushPreferences.cacheEnabled(getApplication(), enabled)
+        PushTopics.apply(enabled)
+        viewModelScope.launch { repository.updatePushNotificationEnabled(enabled) }
     }
 }
 

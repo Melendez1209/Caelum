@@ -40,7 +40,7 @@
         </activity>
 
         <service
-            android:name=".util.CaelumFirebaseMessagingService"
+            android:name=".util.notification.CaelumFirebaseMessagingService"
             android:exported="false">
             <intent-filter>
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
@@ -55,7 +55,7 @@
 
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="fcm_default_channel" />
+            android:value="@string/push_channel_id" />
 
         <service
             android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"

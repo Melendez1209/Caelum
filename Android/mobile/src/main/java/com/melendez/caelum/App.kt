@@ -16,6 +16,7 @@ import com.melendez.caelum.util.biometric.AppLockLifecycleObserver
 import com.melendez.caelum.util.biometric.AppLockState
 import com.melendez.caelum.util.notification.ChatKeepAliveService
 import com.melendez.caelum.util.notification.ChatNotifier
+import com.melendez.caelum.util.notification.PushNotifier
 import com.melendez.caelum.util.settings.PreferenceUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -61,6 +62,10 @@ class App : Application() {
         // when the chat screen has never been opened in this process
         ChatNotifier.ensureChannel(this)
         ChatKeepAliveService.ensureChannel(this)
+
+        // The push channel must exist before the Firebase SDK displays a background message; the
+        // topic subscription follows the stored setting once the database has been read
+        PushNotifier.ensureChannel(this)
 
         // Initialise database synchronously with timeout to prevent blocking too long
         initializeDatabase()

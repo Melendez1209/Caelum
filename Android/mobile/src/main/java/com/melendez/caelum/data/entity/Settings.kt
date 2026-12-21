@@ -36,5 +36,7 @@ data class Settings(
     val shareAuthRequired: Boolean = false,
     // Notify when an assistant reply finishes or is interrupted while the student is away from
     // the chat screen
-    val chatNotificationEnabled: Boolean = true
+    val chatNotificationEnabled: Boolean = true,
+    // Receive exam reminders and app announcements over Firebase Cloud Messaging
+    val pushNotificationEnabled: Boolean = true
 )

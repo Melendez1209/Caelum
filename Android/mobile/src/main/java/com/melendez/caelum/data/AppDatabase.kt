@@ -30,10 +30,10 @@ import java.io.File
         LlmProvider::class,
         AiSummary::class
     ],
-    // Bumped when the AI summary table (2), the privacy flags (3), the lock timeout (4) and the
-    // assistant reply notification switch (5) were added; the pre-release database is rebuilt
-    // destructively rather than migrated
-    version = 5,
+    // Bumped when the AI summary table (2), the privacy flags (3), the lock timeout (4), the
+    // assistant reply notification switch (5) and the push notification switch (6) were added; the
+    // pre-release database is rebuilt destructively rather than migrated
+    version = 6,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

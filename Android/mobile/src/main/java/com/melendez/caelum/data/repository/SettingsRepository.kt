@@ -103,4 +103,8 @@ class SettingsRepository(private val settingsDao: SettingsDao) {
     suspend fun updateChatNotificationEnabled(enabled: Boolean) {
         settingsDao.updateChatNotificationEnabled(enabled)
     }
+
+    suspend fun updatePushNotificationEnabled(enabled: Boolean) {
+        settingsDao.updatePushNotificationEnabled(enabled)
+    }
 }

@@ -171,6 +171,9 @@
     <string name="subjects">學科</string>
     <string name="settings_chat_notifications">先知回答通知</string>
     <string name="settings_chat_notifications_desc">不在對話頁時，回答完成或中斷會通知你</string>
+    <string name="settings_notifications">通知</string>
+    <string name="settings_push_notifications">推送通知</string>
+    <string name="settings_push_notifications_desc">接收考試提醒和應用公告</string>
 
     <!-- Privacy -->
     <string name="privacy_settings">隱私</string>
@@ -288,6 +291,12 @@
     <string name="llm_intro_title">啟用 AI 助手</string>
     <string name="llm_intro_desc">先知可以分析你的考試並解答問題。新增模型提供商和 API 金鑰即可開始，也可以稍後再設定中新增。</string>
     <string name="llm_notification_channel_name">先知回答</string>
+    <string name="push_channel_id" translatable="false">fcm_default_channel</string>
+    <string name="push_channel_name">更新與提醒</string>
+    <string name="push_channel_description">考試提醒和應用公告</string>
+    <string name="push_title_exam">考試提醒</string>
+    <string name="push_title_announcement">應用公告</string>
+    <string name="push_title_generic">澄跡</string>
     <string name="llm_notification_reply_ready">回答已完成</string>
     <string name="llm_notification_stopped">回答已停止</string>
     <string name="llm_notification_failed">回答失敗</string>
