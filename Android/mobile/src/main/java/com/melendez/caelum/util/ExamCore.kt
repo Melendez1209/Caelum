@@ -182,10 +182,10 @@ fun validateScoreInputs(inputs: List<ScoreInput>): ScoreValidation {
     val ticked = inputs.filter { it.checked }
     if (ticked.none { it.mark.isNotBlank() }) return ScoreValidation.NO_MARK_ENTERED
     // A ticked row the student left empty is skipped on save, so only rows carrying a mark count
-    val invalid = ticked.any { input ->
-        if (input.mark.isBlank()) return@any false
-        val mark = parseScoreOrNull(input.mark)
-        val fullMark = parseScoreOrNull(input.fullMark)
+    val invalid = ticked.any { (val mark1 = mark, val fullMark1 = fullMark) ->
+        if (mark1.isBlank()) return@any false
+        val mark = parseScoreOrNull(mark1)
+        val fullMark = parseScoreOrNull(fullMark1)
         mark == null || fullMark == null || mark > fullMark
     }
     return if (invalid) ScoreValidation.MARK_EXCEEDS_FULL else ScoreValidation.VALID
@@ -212,7 +212,9 @@ fun averageMarkOf(exams: List<ExamWithTotal>): Float =
 /** Average of the overall percentages across [exams], or `0f` when there are none. */
 fun averageRateOf(exams: List<ExamWithTotal>): Float =
     if (exams.isEmpty()) 0f
-    else exams.sumOf { percentage(it.totalMark, it.totalFullMark).toDouble() }
+    else exams.sumOf { (val totalMark, val totalFullMark) ->
+        percentage(totalMark, totalFullMark).toDouble()
+    }
         .toFloat() / exams.size
 
 /**
@@ -221,10 +223,12 @@ fun averageRateOf(exams: List<ExamWithTotal>): Float =
  */
 fun rankOf(examId: Long, exams: List<ExamWithTotal>): Int {
     if (exams.isEmpty()) return 1
-    val target = exams.firstOrNull { it.exam.id == examId } ?: return 1
-    val targetPercentage = percentage(target.totalMark, target.totalFullMark)
+    (val totalMark, val totalFullMark) = exams.firstOrNull { it.exam.id == examId } ?: return 1
+    val targetPercentage = percentage(totalMark, totalFullMark)
     // Strictly greater, so tied exams share the same rank
-    return exams.count { percentage(it.totalMark, it.totalFullMark) > targetPercentage } + 1
+    return exams.count { (val totalMark1 = totalMark, val totalFullMark1 = totalFullMark) ->
+        percentage(totalMark1, totalFullMark1) > targetPercentage
+    } + 1
 }
 
 /**

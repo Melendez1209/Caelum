@@ -120,7 +120,9 @@ private val scoreInputTransformation = InputTransformation {
  */
 private val scoreInputsSaver = listSaver<List<ScoreInput>, String>(
     save = { inputs ->
-        inputs.flatMap { listOf(it.subjectKey, it.checked.toString(), it.mark, it.fullMark) }
+        inputs.flatMap { (val subjectKey, val checked, val mark, val fullMark) ->
+            listOf(subjectKey, checked.toString(), mark, fullMark)
+        }
     },
     restore = { flat ->
         flat.chunked(4)
