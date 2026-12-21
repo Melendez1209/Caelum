@@ -10,9 +10,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.google.android.gms.ads.MobileAds
 import com.google.firebase.appcheck.FirebaseAppCheck
-import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
-import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
 import com.melendez.caelum.util.AppOpenAdManager
+import com.melendez.caelum.util.appCheckProviderFactory
 import com.melendez.caelum.util.biometric.AppLockLifecycleObserver
 import com.melendez.caelum.util.biometric.AppLockState
 import com.melendez.caelum.util.notification.ChatKeepAliveService
@@ -82,8 +81,8 @@ class App : Application() {
 
     /**
      * Installs the App Check provider before any Firebase service is used, so that Auth requests
-     * carry an attestation token. The debug provider only exists in debug builds, so the release
-     * branch is guarded by BuildConfig. DEBUG and stripped by R8
+     * carry an attestation token. The provider itself comes from the build-type source set, because
+     * the debug provider is only on the debug classpath
      */
     private fun initializeAppCheck() {
         val appCheck = runCatching { FirebaseAppCheck.getInstance() }.getOrNull() ?: run {
@@ -91,13 +90,7 @@ class App : Application() {
             return
         }
         runCatching {
-            appCheck.installAppCheckProviderFactory(
-                if (BuildConfig.DEBUG) {
-                    DebugAppCheckProviderFactory.getInstance()
-                } else {
-                    PlayIntegrityAppCheckProviderFactory.getInstance()
-                }
-            )
+            appCheck.installAppCheckProviderFactory(appCheckProviderFactory())
             Log.d(TAG, "App Check provider installed")
         }.onFailure { Log.w(TAG, "App Check provider installation failed", it) }
     }
