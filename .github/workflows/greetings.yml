@@ -13,7 +13,7 @@ jobs:
       issues: write
       pull-requests: write
     steps:
-    - uses: actions/first-interaction@v1
+    - uses: actions/first-interaction@v3
       if: |
         (github.event_name == 'pull_request_target' && github.event.pull_request.merged == true) ||
         (github.event_name == 'issues')

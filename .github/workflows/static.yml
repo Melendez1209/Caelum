@@ -36,8 +36,10 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v6
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v5
+        uses: actions/upload-artifact@v4
         with:
+          # deploy-pages@v5 reads v4-format artifacts only
+          name: github-pages
           # Upload web directory only
           path: 'Web'
           # Keep Web/.nojekyll so Pages does not run Jekyll over the site
