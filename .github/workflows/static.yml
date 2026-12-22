@@ -35,13 +35,24 @@ jobs:
         uses: actions/checkout@v7
       - name: Setup Pages
         uses: actions/configure-pages@v6
+      # deploy-pages@v5 only understands the tar artifact that
+      # upload-pages-artifact produces, so package the directory the same way
+      # here. Tarring directly (rather than using upload-pages-artifact@v4)
+      # keeps dotfiles such as Web/.nojekyll, which that action excludes.
+      - name: Package artifact
+        run: |
+          tar \
+            --dereference --hard-dereference \
+            --directory Web \
+            -cvf "$RUNNER_TEMP/artifact.tar" \
+            .
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v5
+        uses: actions/upload-artifact@v4
         with:
-          # Upload web directory only
-          path: 'Web'
-          # Keep Web/.nojekyll so Pages does not run Jekyll over the site
-          include-hidden-files: true
+          # deploy-pages@v5 reads v4-format artifacts only
+          name: github-pages
+          path: ${{ runner.temp }}/artifact.tar
+          if-no-files-found: error
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5

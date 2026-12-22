@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Privacy Policy - Caelum</title>
   <link rel="icon" type="image/png" href="assets/media/Logo.png" />
+  <link rel="stylesheet" href="css/shared.css" />
   <link rel="stylesheet" href="css/privacy.css" />
   <link rel="stylesheet" href="css/cursor.css" />
   <link
@@ -12,16 +13,16 @@
     href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css"
   />
   <script>
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)');
-    const savedTheme = localStorage.getItem('theme');
-    document.documentElement.setAttribute(
-      'data-theme',
-      savedTheme || (prefersDark.matches ? 'dark' : 'light')
-    );
-    document.documentElement.setAttribute(
-      'data-theme-setting',
-      savedTheme || 'system'
-    );
+    // Resolve the theme before first paint so the palette and the theme icon
+    // are correct without waiting for the page script
+    const prefersDark = window.matchMedia(
+      '(prefers-color-scheme: dark)'
+    ).matches;
+    const savedTheme = localStorage.getItem('theme') || 'system';
+    const resolvedTheme =
+      savedTheme === 'system' ? (prefersDark ? 'dark' : 'light') : savedTheme;
+    document.documentElement.setAttribute('data-theme', resolvedTheme);
+    document.documentElement.setAttribute('data-theme-setting', savedTheme);
   </script>
 </head>
 <body>
@@ -79,10 +80,8 @@
 
     <footer class="page-footer">
       <p>
-        &copy; 2024 Caelum.
-        <span data-i18n="footer.copyright"
-        >Open-sourced under MIT License.</span
-        >
+        &copy; 2023&ndash;2026 Caelum.
+        <span data-i18n="footer.copyright">Open-sourced under MIT Licence.</span>
       </p>
     </footer>
   </main>
@@ -126,20 +125,19 @@
       icons.light.style.display =
         theme === 'light' ? 'inline-block' : 'none';
       icons.dark.style.display = theme === 'dark' ? 'inline-block' : 'none';
-      icons.system.style.display =
-        theme === 'system' ? 'inline-block' : 'none';
+      icons.system.style.display = theme === 'system' ? 'inline-block' : 'none';
     });
   }
 
   function updateSelectedTheme(theme) {
     document.querySelectorAll('.theme-dropdown button').forEach((btn) => {
-      btn.setAttribute('data-selected', btn.dataset.theme === theme);
+      btn.setAttribute('data-selected', String(btn.dataset.theme === theme));
     });
   }
 
   function updateSelectedLang(lang) {
     document.querySelectorAll('.lang-dropdown button').forEach((btn) => {
-      btn.setAttribute('data-selected', btn.dataset.lang === lang);
+      btn.setAttribute('data-selected', String(btn.dataset.lang === lang));
     });
   }
 
@@ -211,8 +209,7 @@
 <svg
   style="position: absolute; width: 0; height: 0; overflow: hidden"
   aria-hidden="true"
-  focusable="false"
->
+  focusable="false">
   <defs>
     <filter
       id="liquid-glass"
@@ -220,23 +217,20 @@
       y="-20%"
       width="140%"
       height="140%"
-      color-interpolation-filters="sRGB"
-    >
+      color-interpolation-filters="sRGB">
       <feTurbulence
         type="fractalNoise"
         baseFrequency="0.008 0.012"
         numOctaves="2"
         seed="7"
-        result="noise"
-      />
+        result="noise" />
       <feGaussianBlur in="noise" stdDeviation="2" result="smoothNoise" />
       <feDisplacementMap
         in="SourceGraphic"
         in2="smoothNoise"
         scale="24"
         xChannelSelector="R"
-        yChannelSelector="G"
-      />
+        yChannelSelector="G" />
     </filter>
   </defs>
 </svg>
