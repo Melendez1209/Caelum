@@ -13,16 +13,13 @@
     href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css"
   />
   <script>
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)');
-    const savedTheme = localStorage.getItem('theme');
-    if (savedTheme) {
-      document.documentElement.setAttribute('data-theme', savedTheme);
-    } else {
-      document.documentElement.setAttribute(
-        'data-theme',
-        prefersDark.matches ? 'dark' : 'light'
-      );
-    }
+    // Resolve the theme before first paint so the palette and the theme icon
+    // are correct without waiting for script.js
+    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const savedTheme = localStorage.getItem('theme') || 'system';
+    const resolvedTheme = savedTheme === 'system' ? (prefersDark ? 'dark' : 'light') : savedTheme;
+    document.documentElement.setAttribute('data-theme', resolvedTheme);
+    document.documentElement.setAttribute('data-theme-setting', savedTheme);
   </script>
   <script src="src/script.js" defer></script>
   <script src="src/cursor.js" defer></script>

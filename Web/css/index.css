@@ -1078,26 +1078,18 @@ footer {
 
 
 
+/* The icon reflects the selected setting, matching script.js */
 
-.system-icon {
-    display: none;
-}
-
-[data-theme='system'] .system-icon {
+[data-theme-setting='light'] .light-icon {
     display: inline-block;
 }
 
-[data-theme='system'] .light-icon,
-[data-theme='system'] .dark-icon {
-    display: none;
+[data-theme-setting='dark'] .dark-icon {
+    display: inline-block;
 }
 
-[data-theme='dark'] .dark-icon {
-    display: none;
-}
-
-[data-theme='light'] .light-icon {
-    display: none;
+[data-theme-setting='system'] .system-icon {
+    display: inline-block;
 }
 
 /* ===== Language Selector ===== */
