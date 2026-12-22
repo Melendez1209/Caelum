@@ -63,7 +63,8 @@ nav.nav-compact {
     position: fixed;
     z-index: 1001;
     margin: 0;
-    will-change: left, top, transform, opacity;
+    /* `left`/`top` are layout-bound, so hinting them buys nothing */
+    will-change: transform, opacity;
 }
 
 .logo img {
