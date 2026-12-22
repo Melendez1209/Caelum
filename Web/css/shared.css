@@ -254,3 +254,34 @@ nav::after,
     }
 }
 
+/* ===== Continuous Curvature Corners =====
+   `corner-shape: squircle` (superellipse(2)) replaces the circular arc of
+   `border-radius` with a curve of continuous curvature, so the corner meets
+   the straight edges without a curvature discontinuity. Progressive
+   enhancement: browsers without support keep the plain border radius.
+   Pills, circles and hairlines are deliberately excluded, because a
+   superellipse would change their silhouette. */
+@supports (corner-shape: squircle) {
+    .theme-toggle,
+    .lang-toggle,
+    .theme-dropdown,
+    .lang-dropdown,
+    .theme-dropdown button,
+    .lang-dropdown button,
+    .feature-card,
+    .feature-icon,
+    .download-card,
+    .open-source-link a,
+    .timeline-content,
+    .policy-article blockquote,
+    .policy-error {
+        corner-shape: squircle;
+    }
+
+    /* The gradient border follows the parent's corner shape */
+    .theme-dropdown::after,
+    .lang-dropdown::after {
+        corner-shape: inherit;
+    }
+}
+

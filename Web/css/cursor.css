@@ -17,6 +17,8 @@ html.custom-cursor * {
     width: var(--cursor-size);
     height: var(--cursor-size);
     border-radius: 420px;
+    /* The cursor dot is always a true circle, never a superellipse */
+    corner-shape: round;
     background: #fff;
     border: 1px solid var(--text-color);
     mix-blend-mode: exclusion;
