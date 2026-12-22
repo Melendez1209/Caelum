@@ -20,7 +20,8 @@ import kotlin.coroutines.cancellation.CancellationException
 /**
  * Talks to any OpenAI-compatible chat completion endpoint. Accepts a root URL, a `/v1` URL or a full
  * `/v1/chat/completions` URL and normalises them to the latter. Streamed replies are delivered to
- * `progress` as they arrive; a stream that breaks keeps the text received so far.
+ * `progress` and, when the provider emits a thought process, its tokens to `reasoningProgress` as
+ * they arrive; a stream that breaks keeps the text received so far.
  */
 open class OpenAiCompatibleLlmClient(private val http: OkHttpClient = defaultClient()) {
 
@@ -44,13 +45,16 @@ open class OpenAiCompatibleLlmClient(private val http: OkHttpClient = defaultCli
         messages: List<LlmMessage>,
         stream: Boolean = true,
         maxTokens: Int = 2048,
-        progress: ((String) -> Unit)? = null
+        progress: ((String) -> Unit)? = null,
+        reasoningProgress: ((String) -> Unit)? = null
     ): LlmResult = withContext(Dispatchers.IO) {
         val payload = json.encodeToString(
             ChatCompletionRequest.serializer(),
             ChatCompletionRequest(
                 model = model,
-                messages = messages.map { RequestMessage(it.role, it.content) },
+                messages = messages.map { (val role, val content) ->
+                    RequestMessage(role, content)
+                },
                 stream = stream,
                 maxTokens = maxTokens
             )
@@ -73,7 +77,7 @@ open class OpenAiCompatibleLlmClient(private val http: OkHttpClient = defaultCli
                 val body = it.body
                 val result =
                     if (it.header("Content-Type").orEmpty().contains("text/event-stream", true)) {
-                        readEventStream(body.charStream().buffered(), progress)
+                        readEventStream(body.charStream().buffered(), progress, reasoningProgress)
                     } else {
                         readJson(body.string())
                     }
@@ -160,42 +164,60 @@ open class OpenAiCompatibleLlmClient(private val http: OkHttpClient = defaultCli
 
     private fun isSuccess(code: Int): Boolean = code in 200..299
 
-    private fun readEventStream(reader: BufferedReader, progress: ((String) -> Unit)?): LlmResult {
+    private fun readEventStream(
+        reader: BufferedReader,
+        progress: ((String) -> Unit)?,
+        reasoningProgress: ((String) -> Unit)?
+    ): LlmResult {
         val text = StringBuilder()
+        val reasoning = StringBuilder()
         try {
             reader.lineSequence().forEach { line ->
                 if (!line.startsWith("data:")) return@forEach
                 val data = line.removePrefix("data:").trim()
                 if (data.isEmpty() || data == "[DONE]") return@forEach
                 val chunk = json.decodeFromString<StreamChunk>(data)
-                chunk.choices.firstOrNull()?.delta?.content?.let { delta ->
-                    text.append(delta)
-                    progress?.invoke(delta)
+                val delta = chunk.choices.firstOrNull()?.delta ?: return@forEach
+                delta.reasoningText?.let { part ->
+                    reasoning.append(part)
+                    reasoningProgress?.invoke(part)
+                }
+                delta.content?.let { part ->
+                    text.append(part)
+                    progress?.invoke(part)
                 }
             }
         } catch (e: IOException) {
             return LlmResult.failure(
                 LlmErrorKind.NETWORK,
                 e.message ?: "Stream interrupted",
-                text.toString()
+                text.toString(),
+                reasoning.toString()
             )
         } catch (_: CancellationException) {
-            return LlmResult.failure(LlmErrorKind.CANCELLED, "Cancelled", text.toString())
+            return LlmResult.failure(
+                LlmErrorKind.CANCELLED,
+                "Cancelled",
+                text.toString(),
+                reasoning.toString()
+            )
         }
-        return if (text.isEmpty()) {
+        return if (text.isEmpty() && reasoning.isEmpty()) {
             LlmResult.failure(LlmErrorKind.UNKNOWN, "Empty stream")
         } else {
-            LlmResult.success(text.toString())
+            LlmResult.success(text.toString(), reasoning.toString())
         }
     }
 
     private fun readJson(raw: String): LlmResult = try {
-        val content = json.decodeFromString<CompletionResponse>(raw)
-            .choices.firstOrNull()?.message?.content.orEmpty()
-        if (content.isEmpty()) {
+        val message = json.decodeFromString<CompletionResponse>(raw)
+            .choices.firstOrNull()?.message
+        val content = message?.content.orEmpty()
+        val reasoning = message?.reasoningText.orEmpty()
+        if (content.isEmpty() && reasoning.isEmpty()) {
             LlmResult.failure(LlmErrorKind.UNKNOWN, "Empty response")
         } else {
-            LlmResult.success(content)
+            LlmResult.success(content, reasoning)
         }
     } catch (e: Exception) {
         LlmResult.failure(LlmErrorKind.UNKNOWN, e.message ?: "Malformed response")
@@ -272,17 +294,42 @@ private data class StreamChunk(val choices: List<StreamChoice> = emptyList())
 @Serializable
 private data class StreamChoice(val delta: Delta = Delta())
 
+/**
+ * One streamed delta. Providers disagree on the name of the thought field: DeepSeek, Doubao, GLM
+ * and Kimi send `reasoning_content`, OpenRouter sends `reasoning` and some others `thinking`.
+ */
 @Serializable
-private data class Delta(val content: String? = null)
+private data class Delta(
+    val content: String? = null,
+    @SerialName("reasoning_content") val reasoningContent: String? = null,
+    val reasoning: String? = null,
+    val thinking: String? = null
+) {
+    /** The first non-empty thought field, or null when this delta carries none. */
+    val reasoningText: String?
+        get() = reasoningContent?.takeIf { it.isNotEmpty() }
+            ?: reasoning?.takeIf { it.isNotEmpty() }
+            ?: thinking
+}
 
 @Serializable
 private data class CompletionResponse(val choices: List<CompletionChoice> = emptyList())
 
 @Serializable
-private data class CompletionChoice(val message: ResponseMessage = ResponseMessage())
+private data class CompletionChoice(val message: ResponseMessage? = null)
 
 @Serializable
-private data class ResponseMessage(val content: String = "")
+private data class ResponseMessage(
+    val content: String? = null,
+    @SerialName("reasoning_content") val reasoningContent: String? = null,
+    val reasoning: String? = null,
+    val thinking: String? = null
+) {
+    val reasoningText: String
+        get() = reasoningContent?.takeIf { it.isNotEmpty() }
+            ?: reasoning?.takeIf { it.isNotEmpty() }
+            ?: thinking.orEmpty()
+}
 
 @Serializable
 private data class ModelsResponse(val data: List<ModelEntry> = emptyList())

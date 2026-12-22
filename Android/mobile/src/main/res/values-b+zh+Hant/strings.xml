@@ -271,6 +271,11 @@
     <string name="llm_no_sessions">尚無對話</string>
     <string name="llm_stop">停止生成</string>
     <string name="llm_ask_hint">詢問你的考試成績…</string>
+    <string name="llm_thought_process">思考過程</string>
+    <string name="llm_thought_process_icon_desc">模型思考過程</string>
+    <string name="llm_thinking">思考中…</string>
+    <string name="llm_expand_thinking">展開思考過程</string>
+    <string name="llm_collapse_thinking">收起思考過程</string>
     <string name="llm_privacy_note">你的訊息與考試資料將傳送給所選的模型提供商。</string>
     <string name="llm_error_not_configured">助手尚未設定</string>
     <string name="llm_error_network">網路錯誤，請檢查網路連線後重試。</string>

@@ -7,6 +7,8 @@ data class ChatMessageUi(
     val id: Long,
     val role: String,
     val content: String,
+    /** The model's thought process, empty when the provider does not emit one. */
+    val reasoning: String = "",
     val isStreaming: Boolean = false,
     val isError: Boolean = false,
     /** Pre-parsed Markdown AST, cached so scrolling an item off-screen does not reparse it. */
@@ -28,6 +30,7 @@ data class ProphetsUiState(
     val messages: List<ChatMessageUi> = emptyList(),
     val isGenerating: Boolean = false,
     val streamingText: String? = null,
+    val streamingReasoning: String? = null,
     val isConfigured: Boolean = false,
     val showSessions: Boolean = false,
     val message: String? = null

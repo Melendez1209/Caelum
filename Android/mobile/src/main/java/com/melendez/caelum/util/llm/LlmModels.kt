@@ -21,23 +21,33 @@ enum class LlmErrorKind {
 }
 
 /**
- * Result of a completion. On a stream that breaks midway, [content] carries the partial answer so
- * the caller can still show what arrived before the failure.
+ * Result of a completion. On a stream that breaks midway, [content] carries the partial answer and
+ * [reasoning] the partial thinking so the caller can still show what arrived before the failure.
+ * [reasoning] stays empty for providers or models that do not emit a thought process.
  */
 data class LlmResult(
     val isSuccess: Boolean,
     val content: String = "",
+    val reasoning: String = "",
     val errorKind: LlmErrorKind? = null,
     val message: String = ""
 ) {
     companion object {
-        fun success(content: String) = LlmResult(isSuccess = true, content = content)
+        fun success(content: String, reasoning: String = "") =
+            LlmResult(isSuccess = true, content = content, reasoning = reasoning)
 
         fun failure(
             kind: LlmErrorKind,
             message: String = "",
-            partial: String = ""
-        ) = LlmResult(isSuccess = false, content = partial, errorKind = kind, message = message)
+            partial: String = "",
+            partialReasoning: String = ""
+        ) = LlmResult(
+            isSuccess = false,
+            content = partial,
+            reasoning = partialReasoning,
+            errorKind = kind,
+            message = message
+        )
     }
 }
 

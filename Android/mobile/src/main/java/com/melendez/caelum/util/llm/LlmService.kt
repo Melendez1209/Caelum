@@ -16,28 +16,32 @@ class LlmService(
     private val maxHistoryMessages = 20
 
     suspend fun isConfigured(): Boolean {
-        val active = config.currentConfig() ?: return false
-        return active.baseUrl.isNotBlank() &&
-                active.model.isNotBlank() &&
-                active.apiKey.isNotBlank()
+        (val baseUrl, val model, val apiKey) = config.currentConfig() ?: return false
+        return baseUrl.isNotBlank() &&
+                model.isNotBlank() &&
+                apiKey.isNotBlank()
     }
 
     /** Cancels the in-flight completion, e.g. when the user presses stop. */
     fun cancelActive() = client.cancelActive()
 
     /**
-     * Sends the conversation and streams the reply through [progress]. The system prompt is only
-     * stated on the session's first request; the exam data is labelled as data and kept out of the
-     * history the student sees.
+     * Sends the conversation and streams the reply through [progress] and, when the model emits
+     * one, its thought process through [reasoningProgress]. The system prompt is only stated on the
+     * session's first request; the exam data is labelled as data and kept out of the history the
+     * student sees.
      */
     suspend fun complete(
         history: List<LlmMessage>,
         context: String? = null,
         progress: ((String) -> Unit)? = null,
+        reasoningProgress: ((String) -> Unit)? = null,
         includeSystemPrompt: Boolean = true
     ): LlmResult {
-        val active = config.currentConfig() ?: return LlmResult.failure(LlmErrorKind.NOT_CONFIGURED)
-        if (active.baseUrl.isBlank() || active.model.isBlank() || active.apiKey.isBlank()) {
+        (val baseUrl, val model, val apiKey) = config.currentConfig() ?: return LlmResult.failure(
+            LlmErrorKind.NOT_CONFIGURED
+        )
+        if (baseUrl.isBlank() || model.isBlank() || apiKey.isBlank()) {
             return LlmResult.failure(LlmErrorKind.NOT_CONFIGURED)
         }
 
@@ -53,11 +57,12 @@ class LlmService(
         messages += history.takeLast(maxHistoryMessages)
 
         return client.complete(
-            active.baseUrl,
-            active.apiKey,
-            active.model,
+            baseUrl,
+            apiKey,
+            model,
             messages,
-            progress = progress
+            progress = progress,
+            reasoningProgress = reasoningProgress
         )
     }
 
@@ -71,8 +76,10 @@ class LlmService(
         context: String? = null,
         maxTokens: Int = 700
     ): LlmResult {
-        val active = config.currentConfig() ?: return LlmResult.failure(LlmErrorKind.NOT_CONFIGURED)
-        if (active.baseUrl.isBlank() || active.model.isBlank() || active.apiKey.isBlank()) {
+        (val baseUrl, val model, val apiKey) = config.currentConfig() ?: return LlmResult.failure(
+            LlmErrorKind.NOT_CONFIGURED
+        )
+        if (baseUrl.isBlank() || model.isBlank() || apiKey.isBlank()) {
             return LlmResult.failure(LlmErrorKind.NOT_CONFIGURED)
         }
 
@@ -86,9 +93,9 @@ class LlmService(
         messages += LlmMessage.user(instruction)
 
         return client.complete(
-            active.baseUrl,
-            active.apiKey,
-            active.model,
+            baseUrl,
+            apiKey,
+            model,
             messages,
             stream = false,
             maxTokens = maxTokens
@@ -113,23 +120,23 @@ class LlmService(
 
     /** Asks the model for a short title; returns an empty string when it is unavailable. */
     suspend fun generateTitle(firstMessage: String): String {
-        val active = config.currentConfig() ?: return ""
-        if (active.baseUrl.isBlank() || active.model.isBlank() || active.apiKey.isBlank()) {
+        (val baseUrl, val model, val apiKey) = config.currentConfig() ?: return ""
+        if (baseUrl.isBlank() || model.isBlank() || apiKey.isBlank()) {
             return ""
         }
 
         val prompt = strings.format(R.string.llm_title_prompt, firstMessage)
-        val result = client.complete(
-            active.baseUrl,
-            active.apiKey,
-            active.model,
+        (val isSuccess, val content) = client.complete(
+            baseUrl,
+            apiKey,
+            model,
             listOf(LlmMessage.user(prompt)),
             stream = false,
             maxTokens = 48
         )
-        if (!result.isSuccess) return ""
+        if (!isSuccess) return ""
 
-        val title = result.content.trim().ifEmpty { return "" }
+        val title = content.trim().ifEmpty { return "" }
         val firstLine = title.lineSequence().first().trim()
         return firstLine.take(40)
     }

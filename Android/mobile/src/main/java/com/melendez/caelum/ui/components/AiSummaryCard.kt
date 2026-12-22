@@ -83,6 +83,7 @@ fun AiSummaryCard(
             if (content != null) {
                 Markdown(
                     content = content,
+                    typography = appMarkdownTypography(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)

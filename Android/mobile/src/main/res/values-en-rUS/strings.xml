@@ -275,6 +275,11 @@
     <string name="llm_no_sessions">No chats yet</string>
     <string name="llm_stop">Stop generating</string>
     <string name="llm_ask_hint">Ask about your exams…</string>
+    <string name="llm_thought_process">Thought process</string>
+    <string name="llm_thought_process_icon_desc">Model thought process</string>
+    <string name="llm_thinking">Thinking…</string>
+    <string name="llm_expand_thinking">Show thought process</string>
+    <string name="llm_collapse_thinking">Hide thought process</string>
     <string name="llm_privacy_note">Your messages and exam data are sent to the selected model provider.</string>
     <string name="llm_error_not_configured">The assistant is not configured</string>
     <string name="llm_error_network">Network error. Check your connection and try again.</string>

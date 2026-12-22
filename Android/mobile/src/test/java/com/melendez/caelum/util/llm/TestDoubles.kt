@@ -49,7 +49,8 @@ class RecordingLlmClient : OpenAiCompatibleLlmClient() {
         messages: List<LlmMessage>,
         stream: Boolean,
         maxTokens: Int,
-        progress: ((String) -> Unit)?
+        progress: ((String) -> Unit)?,
+        reasoningProgress: ((String) -> Unit)?
     ): LlmResult {
         capturedBaseUrl = baseUrl
         capturedModel = model
@@ -57,6 +58,7 @@ class RecordingLlmClient : OpenAiCompatibleLlmClient() {
         capturedStream = stream
         capturedMaxTokens = maxTokens
         progress?.invoke(result.content)
+        reasoningProgress?.invoke(result.reasoning)
         return result
     }
 

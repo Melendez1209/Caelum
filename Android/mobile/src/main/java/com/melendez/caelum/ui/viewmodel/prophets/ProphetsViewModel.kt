@@ -94,8 +94,8 @@ class ProphetsViewModel(
         viewModelScope.launch {
             deps.chatRepository.sessions.collect { sessions ->
                 _uiState.value = _uiState.value.copy(
-                    sessions = sessions.map {
-                        ChatSessionUi(it.id, it.title, it.examId, it.updatedAt)
+                    sessions = sessions.map { (val id, val title, val examId, val updatedAt) ->
+                        ChatSessionUi(id, title, examId, updatedAt)
                     }
                 )
             }
@@ -149,17 +149,17 @@ class ProphetsViewModel(
 
     private suspend fun selectSessionInternal(sessionId: Long) {
         if (sessionId == 0L) return
-        val session = deps.chatRepository.getSession(sessionId) ?: return
+        (val title, val examId) = deps.chatRepository.getSession(sessionId) ?: return
         if (sessionId != _uiState.value.currentSessionId) {
             // Message ids are session-scoped in the cache; drop the previous session's ASTs.
             markdownCache.clear()
             parsingIds.clear()
         }
-        currentExamId = session.examId ?: 0L
+        currentExamId = examId ?: 0L
         deps.settingsRepository.updateCurrentChatSession(sessionId)
         _uiState.value = _uiState.value.copy(
             currentSessionId = sessionId,
-            currentTitle = session.title,
+            currentTitle = title,
             showSessions = false,
             message = null
         )
@@ -208,6 +208,7 @@ class ProphetsViewModel(
             _uiState.value = _uiState.value.copy(
                 isGenerating = true,
                 streamingText = "",
+                streamingReasoning = "",
                 message = null
             )
 
@@ -231,7 +232,7 @@ class ProphetsViewModel(
                 deps.chatRepository.touchSession(sessionId)
 
                 val history = deps.chatRepository.getMessagesSync(sessionId)
-                    .map { LlmMessage(it.role, it.content) }
+                    .map { (val role, val content) -> LlmMessage(role, content) }
                 // Rebuild the exam context on every turn, not just the first one. Conversation
                 // history only carries user/assistant text, so without this the model loses all
                 // score data as soon as the student asks a follow-up question.
@@ -242,7 +243,10 @@ class ProphetsViewModel(
                     onRetry = { retry ->
                         // Start the next attempt from a clean bubble so the partial text of the
                         // failed one is not mixed into the retry
-                        _uiState.value = _uiState.value.copy(streamingText = "")
+                        _uiState.value = _uiState.value.copy(
+                            streamingText = "",
+                            streamingReasoning = ""
+                        )
                         renderMessages()
                         delay((retryBaseDelayMs * retry).milliseconds)
                     },
@@ -256,12 +260,20 @@ class ProphetsViewModel(
                                     streamingText = _uiState.value.streamingText.orEmpty() + delta
                                 )
                                 renderMessages()
+                            },
+                            reasoningProgress = { delta ->
+                                _uiState.value = _uiState.value.copy(
+                                    streamingReasoning =
+                                        _uiState.value.streamingReasoning.orEmpty() + delta
+                                )
+                                renderMessages()
                             }
                         )
                     }
                 )
 
-                _uiState.value = _uiState.value.copy(streamingText = null)
+                _uiState.value = _uiState.value
+                    .copy(streamingText = null, streamingReasoning = null)
                 renderMessages()
 
                 val cancelled = result.errorKind == LlmErrorKind.CANCELLED
@@ -271,30 +283,42 @@ class ProphetsViewModel(
 
                 // Only persist real model output. A plain failure with no partial answer is surfaced
                 // via the Snackbar and must not leave an error bubble in the transcript. A cancelled
-                // stream keeps whatever arrived, shown as a normal (not red) bubble.
-                if (result.content.isNotEmpty()) {
-                    deps.chatRepository.addMessage(sessionId, "assistant", result.content)
+                // stream keeps whatever arrived, shown as a normal (not red) bubble. A thought-only
+                // reply is kept too, so a model that spends its budget on thinking is not silent.
+                if (result.content.isNotEmpty() || result.reasoning.isNotEmpty()) {
+                    deps.chatRepository.addMessage(
+                        sessionId,
+                        "assistant",
+                        result.content,
+                        result.reasoning
+                    )
                     deps.chatRepository.touchSession(sessionId)
                 }
 
                 // Generate the title in its own coroutine so it is never cancelled by "stop" and
                 // never blocks the reply. Only attempt it on the first successful answer of a
                 // session that still has no title.
-                if (result.isSuccess) {
+                if (result.isSuccess && result.content.isNotEmpty()) {
                     maybeGenerateTitle(sessionId)
                 }
 
                 outcome = ReplyOutcome(result.isSuccess, result.content, result.errorKind)
             } catch (_: CancellationException) {
-                val partial = _uiState.value.streamingText
+                val partial = _uiState.value.streamingText.orEmpty()
+                val partialReasoning = _uiState.value.streamingReasoning.orEmpty()
                 // A cancellation that did not come from the stop button means the ViewModel is
                 // going away; there is nobody to notify. Set this before the writes below, which
                 // can themselves be interrupted by the cancellation.
                 if (stopRequested) {
-                    outcome = ReplyOutcome(false, partial.orEmpty(), LlmErrorKind.CANCELLED)
+                    outcome = ReplyOutcome(false, partial, LlmErrorKind.CANCELLED)
                 }
-                if (!partial.isNullOrBlank()) {
-                    deps.chatRepository.addMessage(sessionId, "assistant", partial)
+                if (partial.isNotBlank() || partialReasoning.isNotBlank()) {
+                    deps.chatRepository.addMessage(
+                        sessionId,
+                        "assistant",
+                        partial,
+                        partialReasoning
+                    )
                     deps.chatRepository.touchSession(sessionId)
                 }
             } catch (e: Exception) {
@@ -304,7 +328,11 @@ class ProphetsViewModel(
                 )
                 outcome = ReplyOutcome(false, "", LlmErrorKind.UNKNOWN)
             } finally {
-                _uiState.value = _uiState.value.copy(isGenerating = false, streamingText = null)
+                _uiState.value = _uiState.value.copy(
+                    isGenerating = false,
+                    streamingText = null,
+                    streamingReasoning = null
+                )
                 renderMessages()
                 generateJob = null
                 val finished = outcome
@@ -400,24 +428,27 @@ class ProphetsViewModel(
     }
 
     private fun renderMessages() {
-        val base = persistedMessages.map { message ->
+        val base = persistedMessages.map { (val id, val role, val content, val reasoning) ->
             ChatMessageUi(
-                id = message.id,
-                role = message.role,
-                content = message.content,
-                markdownState = markdownCache[message.id]
+                id = id,
+                role = role,
+                content = content,
+                reasoning = reasoning,
+                markdownState = markdownCache[id]
             )
-                .also { ensureParsed(message.id, message.role, message.content) }
+                .also { ensureParsed(id, role, content) }
         }
         val streaming = _uiState.value.streamingText
+        val streamingReasoning = _uiState.value.streamingReasoning
         _uiState.value = _uiState.value.copy(
-            messages = if (streaming == null) {
+            messages = if (streaming == null && streamingReasoning == null) {
                 base
             } else {
                 base + ChatMessageUi(
                     id = -1L,
                     role = "assistant",
-                    content = streaming,
+                    content = streaming.orEmpty(),
+                    reasoning = streamingReasoning.orEmpty(),
                     isStreaming = true
                 )
             }
@@ -426,7 +457,11 @@ class ProphetsViewModel(
 
     /** Parse a non-streaming message's Markdown once and cache it for later recompositions. */
     private fun ensureParsed(id: Long, role: String, content: String) {
-        if (role == "user" || id in parsingIds || markdownCache.containsKey(id)) return
+        if (role == "user" || content.isBlank() || id in parsingIds ||
+            markdownCache.containsKey(id)
+        ) {
+            return
+        }
         parsingIds += id
         viewModelScope.launch {
             val state = withContext(Dispatchers.Default) { parseMarkdown(content) }

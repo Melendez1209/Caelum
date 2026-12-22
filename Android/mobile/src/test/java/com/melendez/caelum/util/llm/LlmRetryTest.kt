@@ -37,7 +37,7 @@ class LlmRetryTest {
         val retries = mutableListOf<Int>()
         var attempts = 0
 
-        val result = completeWithNetworkRetry(
+        (val isSuccess, val content) = completeWithNetworkRetry(
             maxRetries = 2,
             onRetry = { retries += it }
         ) {
@@ -45,8 +45,8 @@ class LlmRetryTest {
             results.removeFirst()
         }
 
-        assertTrue(result.isSuccess)
-        assertEquals("done", result.content)
+        assertTrue(isSuccess)
+        assertEquals("done", content)
         assertEquals(3, attempts)
         assertEquals(listOf(1, 2), retries)
     }
@@ -69,7 +69,7 @@ class LlmRetryTest {
         val retries = mutableListOf<Int>()
         var attempts = 0
 
-        val result = completeWithNetworkRetry(
+        (val errorKind, val message) = completeWithNetworkRetry(
             maxRetries = 2,
             onRetry = { retries += it }
         ) {
@@ -79,8 +79,8 @@ class LlmRetryTest {
 
         assertEquals(3, attempts)
         assertEquals(listOf(1, 2), retries)
-        assertEquals(LlmErrorKind.NETWORK, result.errorKind)
-        assertEquals("attempt 3", result.message)
+        assertEquals(LlmErrorKind.NETWORK, errorKind)
+        assertEquals("attempt 3", message)
     }
 
     @Test
@@ -92,5 +92,24 @@ class LlmRetryTest {
         }
 
         assertEquals("a long partial answer", result.content)
+    }
+
+    @Test
+    fun `the thought belonging to the longest partial answer survives`() = runBlocking {
+        val attempts = ArrayDeque(
+            listOf(
+                "short" to "first thought",
+                "a much longer partial answer" to "the thought that belongs to it",
+                "mid" to "third thought"
+            )
+        )
+
+        (val content1 = content, val reasoning1 = reasoning) = completeWithNetworkRetry(maxRetries = 2) {
+            val [content, reasoning] = attempts.removeFirst()
+            LlmResult.failure(LlmErrorKind.NETWORK, "down", content, reasoning)
+        }
+
+        assertEquals("a much longer partial answer", content1)
+        assertEquals("the thought that belongs to it", reasoning1)
     }
 }

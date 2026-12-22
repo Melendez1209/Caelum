@@ -42,8 +42,19 @@ class ChatRepository(private val database: AppDatabase) {
         }
     }
 
-    suspend fun addMessage(sessionId: Long, role: String, content: String): Long =
-        chatDao.insertMessage(ChatMessage(sessionId = sessionId, role = role, content = content))
+    suspend fun addMessage(
+        sessionId: Long,
+        role: String,
+        content: String,
+        reasoning: String = ""
+    ): Long = chatDao.insertMessage(
+        ChatMessage(
+            sessionId = sessionId,
+            role = role,
+            content = content,
+            reasoning = reasoning
+        )
+    )
 
     suspend fun getMessagesSync(sessionId: Long): List<ChatMessage> =
         chatDao.getMessagesSync(sessionId)
