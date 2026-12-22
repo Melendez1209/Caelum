@@ -1,7 +1,10 @@
+import * as marked from 'vite';
+
 (function () {
   const MD_BASE = 'assets/docs/privacy/privacy.';
   const FALLBACK_LANG = 'en';
-  const FALLBACK_ERROR = 'Failed to load the policy content. Please try again later.';
+  const FALLBACK_ERROR =
+    'Failed to load the policy content. Please try again later.';
 
   let requestSeq = 0;
 
@@ -32,7 +35,7 @@
       if (seq !== requestSeq) return;
       console.error('Error loading privacy policy:', error);
       if (lang !== FALLBACK_LANG) {
-        render(FALLBACK_LANG);
+        await render(FALLBACK_LANG);
         return;
       }
       box.innerHTML = '<p class="policy-error">' + errorText(lang) + '</p>';
