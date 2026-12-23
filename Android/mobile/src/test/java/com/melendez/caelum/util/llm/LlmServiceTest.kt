@@ -4,6 +4,7 @@ import com.melendez.caelum.R
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -156,5 +157,47 @@ class LlmServiceTest {
             RecordingLlmClient()
         )
         assertEquals("", service.generateTitle("hello"))
+    }
+
+    @Test
+    fun testConnectionUsesTheThirtySecondTimeout() = runBlocking {
+        val client = RecordingLlmClient()
+        val service = LlmService(FakeConfigSource(null), FakeStrings(), client)
+
+        service.testConnection("https://api.example.com", "model-a", "secret")
+
+        assertEquals(30_000L, client.capturedCallTimeoutMs)
+    }
+
+    @Test
+    fun completeDoesNotUseTheTestTimeout() = runBlocking {
+        val client = RecordingLlmClient()
+        val strings = FakeStrings().apply { put(R.string.llm_system_prompt, "SYSTEM") }
+        val service = LlmService(FakeConfigSource(configured()), strings, client)
+
+        service.complete(listOf(LlmMessage.user("hi")))
+
+        assertNull(client.capturedCallTimeoutMs)
+    }
+
+    @Test
+    fun summarizeDoesNotUseTheTestTimeout() = runBlocking {
+        val client = RecordingLlmClient()
+        val service = LlmService(FakeConfigSource(configured()), FakeStrings(), client)
+
+        service.summarize("Summarize", "EXAM DATA")
+
+        assertNull(client.capturedCallTimeoutMs)
+    }
+
+    @Test
+    fun generateTitleDoesNotUseTheTestTimeout() = runBlocking {
+        val client = RecordingLlmClient()
+        val strings = FakeStrings().apply { put(R.string.llm_title_prompt, $$"Title of: %1$s") }
+        val service = LlmService(FakeConfigSource(configured()), strings, client)
+
+        service.generateTitle("first message")
+
+        assertNull(client.capturedCallTimeoutMs)
     }
 }

@@ -42,6 +42,7 @@ class RecordingLlmClient : OpenAiCompatibleLlmClient() {
     var capturedModelsBaseUrl: String = ""
     var capturedModelsApiKey: String = ""
     var capturedWebSearch: WebSearchCapability = WebSearchCapability.NONE
+    var capturedCallTimeoutMs: Long? = null
 
     override suspend fun complete(
         baseUrl: String,
@@ -52,7 +53,8 @@ class RecordingLlmClient : OpenAiCompatibleLlmClient() {
         maxTokens: Int,
         progress: ((String) -> Unit)?,
         reasoningProgress: ((String) -> Unit)?,
-        webSearch: WebSearchCapability
+        webSearch: WebSearchCapability,
+        callTimeoutMs: Long?
     ): LlmResult {
         capturedBaseUrl = baseUrl
         capturedModel = model
@@ -60,17 +62,17 @@ class RecordingLlmClient : OpenAiCompatibleLlmClient() {
         capturedStream = stream
         capturedMaxTokens = maxTokens
         capturedWebSearch = webSearch
+        capturedCallTimeoutMs = callTimeoutMs
         progress?.invoke(result.content)
         reasoningProgress?.invoke(result.reasoning)
         return result
     }
 
-    override suspend fun testConnection(baseUrl: String, apiKey: String, model: String): LlmResult {
-        capturedBaseUrl = baseUrl
-        capturedModel = model
-        capturedStream = false
-        return result
-    }
+    override suspend fun testConnection(
+        baseUrl: String,
+        apiKey: String,
+        model: String
+    ): LlmResult = super.testConnection(baseUrl, apiKey, model)
 
     override suspend fun listModels(baseUrl: String, apiKey: String): LlmModelsResult {
         capturedModelsBaseUrl = baseUrl

@@ -1,6 +1,9 @@
 package com.melendez.caelum.util.llm
 
 import com.melendez.caelum.R
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withTimeout
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * The model behind the assistant. Reads the active provider configuration, then sends the
@@ -14,6 +17,9 @@ class LlmService(
 
     /** How many conversation turns are sent, counting from the most recent. */
     private val maxHistoryMessages = 20
+
+    /** How long the add-provider connection test may take before it is reported as a failure. */
+    private val testTimeoutMs = 30_000L
 
     suspend fun isConfigured(): Boolean {
         (val baseUrl, val model, val apiKey) = config.currentConfig() ?: return false
@@ -117,7 +123,9 @@ class LlmService(
         if (baseUrl.isBlank() || model.isBlank() || apiKey.isBlank()) {
             return LlmResult.failure(LlmErrorKind.NOT_CONFIGURED)
         }
-        return client.testConnection(baseUrl.trim(), apiKey.trim(), model.trim())
+        return withTestTimeout({ client.cancelActive() }) {
+            client.testConnection(baseUrl.trim(), apiKey.trim(), model.trim())
+        }
     }
 
     /** Fetches the model ids a provider exposes, for the add dialogue and the settings list. */
@@ -149,5 +157,22 @@ class LlmService(
         val title = content.trim().ifEmpty { return "" }
         val firstLine = title.lineSequence().first().trim()
         return firstLine.take(40)
+    }
+
+    /**
+     * Runs a connection test with a hard deadline. The provider's blocking call is cancelled on
+     * timeout, so a dead endpoint does not keep the add-provider sheet busy for minutes.
+     */
+    private suspend fun withTestTimeout(
+        onTimeout: () -> Unit,
+        block: suspend () -> LlmResult
+    ): LlmResult = try {
+        withTimeout(testTimeoutMs.milliseconds) { block() }
+    } catch (_: TimeoutCancellationException) {
+        onTimeout()
+        LlmResult.failure(
+            LlmErrorKind.NETWORK,
+            "Connection test timed out after ${testTimeoutMs / 1000} seconds"
+        )
     }
 }

@@ -47,7 +47,8 @@ open class OpenAiCompatibleLlmClient(private val http: OkHttpClient = defaultCli
         maxTokens: Int = 2048,
         progress: ((String) -> Unit)? = null,
         reasoningProgress: ((String) -> Unit)? = null,
-        webSearch: WebSearchCapability = WebSearchCapability.NONE
+        webSearch: WebSearchCapability = WebSearchCapability.NONE,
+        callTimeoutMs: Long? = null
     ): LlmResult = withContext(Dispatchers.IO) {
         val payload = json.encodeToString(
             ChatCompletionRequest.serializer(),
@@ -82,6 +83,9 @@ open class OpenAiCompatibleLlmClient(private val http: OkHttpClient = defaultCli
             .build()
 
         val call = http.newCall(request)
+        if (callTimeoutMs != null) {
+            call.timeout().timeout(callTimeoutMs, TimeUnit.MILLISECONDS)
+        }
         activeCall = call
         val job = currentCoroutineContext()[Job]
         fun cancelled() = job?.isCancelled == true
@@ -134,7 +138,8 @@ open class OpenAiCompatibleLlmClient(private val http: OkHttpClient = defaultCli
             model,
             listOf(LlmMessage.user("Hi")),
             stream = false,
-            maxTokens = 1
+            maxTokens = 1,
+            callTimeoutMs = TEST_TIMEOUT_MS
         )
 
     /**
@@ -319,6 +324,9 @@ open class OpenAiCompatibleLlmClient(private val http: OkHttpClient = defaultCli
     }
 
     companion object {
+        /** The connection test must not keep the add-provider sheet busy for minutes. */
+        const val TEST_TIMEOUT_MS = 30_000L
+
         private val JSON_MEDIA = "application/json".toMediaType()
         private val json = Json { ignoreUnknownKeys = true }
 
