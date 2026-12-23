@@ -46,7 +46,8 @@ open class OpenAiCompatibleLlmClient(private val http: OkHttpClient = defaultCli
         stream: Boolean = true,
         maxTokens: Int = 2048,
         progress: ((String) -> Unit)? = null,
-        reasoningProgress: ((String) -> Unit)? = null
+        reasoningProgress: ((String) -> Unit)? = null,
+        webSearch: WebSearchCapability = WebSearchCapability.NONE
     ): LlmResult = withContext(Dispatchers.IO) {
         val payload = json.encodeToString(
             ChatCompletionRequest.serializer(),
@@ -56,7 +57,21 @@ open class OpenAiCompatibleLlmClient(private val http: OkHttpClient = defaultCli
                     RequestMessage(role, content)
                 },
                 stream = stream,
-                maxTokens = maxTokens
+                maxTokens = maxTokens,
+                enableSearch = if (webSearch == WebSearchCapability.QWEN) true else null,
+                searchOptions = if (webSearch == WebSearchCapability.QWEN) {
+                    SearchOptions(format = "snippet")
+                } else {
+                    null
+                },
+                tools = webSearchTools(webSearch),
+                toolChoice = when (webSearch) {
+                    WebSearchCapability.KIMI,
+                    WebSearchCapability.GLM,
+                    WebSearchCapability.DOUBAO -> "auto"
+
+                    else -> null
+                }
             )
         )
         val request = Request.Builder()
@@ -171,13 +186,17 @@ open class OpenAiCompatibleLlmClient(private val http: OkHttpClient = defaultCli
     ): LlmResult {
         val text = StringBuilder()
         val reasoning = StringBuilder()
+        val sources = mutableListOf<SearchInfo>()
         try {
             reader.lineSequence().forEach { line ->
                 if (!line.startsWith("data:")) return@forEach
                 val data = line.removePrefix("data:").trim()
                 if (data.isEmpty() || data == "[DONE]") return@forEach
-                val chunk = json.decodeFromString<StreamChunk>(data)
-                val delta = chunk.choices.firstOrNull()?.delta ?: return@forEach
+                (val choices, val searchInfo, val searchResults) =
+                    json.decodeFromString<StreamChunk>(data)
+                sources += searchInfo
+                sources += searchResults
+                val delta = choices.firstOrNull()?.delta ?: return@forEach
                 delta.reasoningText?.let { part ->
                     reasoning.append(part)
                     reasoningProgress?.invoke(part)
@@ -192,36 +211,98 @@ open class OpenAiCompatibleLlmClient(private val http: OkHttpClient = defaultCli
                 LlmErrorKind.NETWORK,
                 e.message ?: "Stream interrupted",
                 text.toString(),
-                reasoning.toString()
+                reasoning.toString(),
+                sources.toSources()
             )
         } catch (_: CancellationException) {
             return LlmResult.failure(
                 LlmErrorKind.CANCELLED,
                 "Cancelled",
                 text.toString(),
-                reasoning.toString()
+                reasoning.toString(),
+                sources.toSources()
             )
         }
+        val merged = sources.toSources()
         return if (text.isEmpty() && reasoning.isEmpty()) {
-            LlmResult.failure(LlmErrorKind.UNKNOWN, "Empty stream")
+            LlmResult.failure(LlmErrorKind.UNKNOWN, "Empty stream", partialSources = merged)
         } else {
-            LlmResult.success(text.toString(), reasoning.toString())
+            LlmResult.success(text.toString(), reasoning.toString(), merged)
         }
     }
 
     private fun readJson(raw: String): LlmResult = try {
-        val message = json.decodeFromString<CompletionResponse>(raw)
-            .choices.firstOrNull()?.message
+        (val choices, val searchInfo, val searchResults) =
+            json.decodeFromString<CompletionResponse>(raw)
+        val message = choices.firstOrNull()?.message
         val content = message?.content.orEmpty()
         val reasoning = message?.reasoningText.orEmpty()
+        val sources = (
+                searchInfo + searchResults +
+                        message?.searchInfo.orEmpty() + message?.searchResults.orEmpty() +
+                        toolCallSources(message?.toolCalls)
+                ).toSources()
         if (content.isEmpty() && reasoning.isEmpty()) {
-            LlmResult.failure(LlmErrorKind.UNKNOWN, "Empty response")
+            LlmResult.failure(LlmErrorKind.UNKNOWN, "Empty response", partialSources = sources)
         } else {
-            LlmResult.success(content, reasoning)
+            LlmResult.success(content, reasoning, sources)
         }
     } catch (e: Exception) {
         LlmResult.failure(LlmErrorKind.UNKNOWN, e.message ?: "Malformed response")
     }
+
+    /** Keeps the provider's 1-based numbering, dropping blank and duplicate URLs. */
+    private fun List<SearchInfo>.toSources(): List<SearchSource> {
+        val seen = mutableSetOf<String>()
+        return mapIndexedNotNull { index, info ->
+            val url = info.resolvedUrl
+            if (url.isBlank() || !seen.add(url)) {
+                null
+            } else {
+                SearchSource(
+                    index = index + 1,
+                    title = info.title,
+                    url = url,
+                    snippet = info.resolvedSnippet
+                )
+            }
+        }
+    }
+
+    /**
+     * Some providers report the search results inside a `$web_search` tool call rather than a
+     * top-level field. The arguments are parsed leniently and ignored when they are not results.
+     */
+    private fun toolCallSources(toolCalls: List<ToolCall>?): List<SearchInfo> {
+        if (toolCalls.isNullOrEmpty()) return emptyList()
+        return toolCalls
+            .filter { it.function?.name == $$"$web_search" }
+            .flatMap { call ->
+                runCatching {
+                    (val results, val searchResults) = json.decodeFromString<SearchInfoContainer>(
+                        call.function?.arguments.orEmpty()
+                    )
+                    results + searchResults
+                }.getOrDefault(emptyList())
+            }
+    }
+
+    private fun webSearchTools(capability: WebSearchCapability): List<RequestTool>? =
+        when (capability) {
+            WebSearchCapability.KIMI -> listOf(
+                RequestTool(
+                    type = "builtin_function",
+                    function = RequestFunction($$"$web_search")
+                )
+            )
+
+            WebSearchCapability.GLM -> listOf(
+                RequestTool(type = "web_search", webSearch = RequestWebSearch())
+            )
+
+            WebSearchCapability.DOUBAO -> listOf(RequestTool(type = "web_search"))
+            else -> null
+        }
 
     private fun mapHttpError(code: Int, message: String): LlmResult = when (code) {
         401, 403 -> LlmResult.failure(LlmErrorKind.UNAUTHORIZED, message)
@@ -282,14 +363,41 @@ private data class ChatCompletionRequest(
     val model: String,
     val messages: List<RequestMessage>,
     val stream: Boolean,
-    @SerialName("max_tokens") val maxTokens: Int
+    @SerialName("max_tokens") val maxTokens: Int,
+    @SerialName("enable_search") val enableSearch: Boolean? = null,
+    @SerialName("search_options") val searchOptions: SearchOptions? = null,
+    val tools: List<RequestTool>? = null,
+    @SerialName("tool_choice") val toolChoice: String? = null
 )
 
 @Serializable
 private data class RequestMessage(val role: String, val content: String)
 
 @Serializable
-private data class StreamChunk(val choices: List<StreamChoice> = emptyList())
+private data class SearchOptions(val format: String = "snippet")
+
+@Serializable
+private data class RequestTool(
+    val type: String,
+    val function: RequestFunction? = null,
+    @SerialName("web_search") val webSearch: RequestWebSearch? = null
+)
+
+@Serializable
+private data class RequestFunction(val name: String)
+
+@Serializable
+private data class RequestWebSearch(
+    @SerialName("search_engine") val searchEngine: String = "search_std",
+    val count: Int = 10
+)
+
+@Serializable
+private data class StreamChunk(
+    val choices: List<StreamChoice> = emptyList(),
+    @SerialName("search_info") val searchInfo: List<SearchInfo> = emptyList(),
+    @SerialName("search_results") val searchResults: List<SearchInfo> = emptyList()
+)
 
 @Serializable
 private data class StreamChoice(val delta: Delta = Delta())
@@ -313,7 +421,11 @@ private data class Delta(
 }
 
 @Serializable
-private data class CompletionResponse(val choices: List<CompletionChoice> = emptyList())
+private data class CompletionResponse(
+    val choices: List<CompletionChoice> = emptyList(),
+    @SerialName("search_info") val searchInfo: List<SearchInfo> = emptyList(),
+    @SerialName("search_results") val searchResults: List<SearchInfo> = emptyList()
+)
 
 @Serializable
 private data class CompletionChoice(val message: ResponseMessage? = null)
@@ -323,13 +435,50 @@ private data class ResponseMessage(
     val content: String? = null,
     @SerialName("reasoning_content") val reasoningContent: String? = null,
     val reasoning: String? = null,
-    val thinking: String? = null
+    val thinking: String? = null,
+    @SerialName("search_info") val searchInfo: List<SearchInfo>? = null,
+    @SerialName("search_results") val searchResults: List<SearchInfo>? = null,
+    @SerialName("tool_calls") val toolCalls: List<ToolCall>? = null
 ) {
     val reasoningText: String
         get() = reasoningContent?.takeIf { it.isNotEmpty() }
             ?: reasoning?.takeIf { it.isNotEmpty() }
             ?: thinking.orEmpty()
 }
+
+/**
+ * One search result as returned by Qwen (`search_info`) or Kimi/GLM/Doubao (`search_results`).
+ * Providers use either `link` or `url` and either `snippet` or `content`.
+ */
+@Serializable
+private data class SearchInfo(
+    val title: String = "",
+    val link: String = "",
+    val url: String = "",
+    val snippet: String = "",
+    val content: String = ""
+) {
+    val resolvedUrl: String get() = url.ifEmpty { link }
+    val resolvedSnippet: String get() = snippet.ifEmpty { content }
+}
+
+@Serializable
+private data class SearchInfoContainer(
+    val results: List<SearchInfo> = emptyList(),
+    @SerialName("search_results") val searchResults: List<SearchInfo> = emptyList()
+)
+
+@Serializable
+private data class ToolCall(
+    val type: String = "",
+    val function: ToolFunction? = null
+)
+
+@Serializable
+private data class ToolFunction(
+    val name: String = "",
+    val arguments: String = ""
+)
 
 @Serializable
 private data class ModelsResponse(val data: List<ModelEntry> = emptyList())

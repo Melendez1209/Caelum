@@ -9,11 +9,15 @@ import com.melendez.caelum.R
 import com.melendez.caelum.data.entity.ChatMessage
 import com.melendez.caelum.data.entity.Settings
 import com.melendez.caelum.util.llm.AssistantGraph
+import com.melendez.caelum.util.llm.CitationParser
 import com.melendez.caelum.util.llm.ExamContextBuilder
 import com.melendez.caelum.util.llm.LlmErrorKind
 import com.melendez.caelum.util.llm.LlmMessage
+import com.melendez.caelum.util.llm.LlmProviderOption
 import com.melendez.caelum.util.llm.LlmResult
+import com.melendez.caelum.util.llm.WebSearchCapability
 import com.melendez.caelum.util.llm.completeWithNetworkRetry
+import com.melendez.caelum.util.llm.webSearchCapability
 import com.melendez.caelum.util.notification.ChatKeepAliveService
 import com.melendez.caelum.util.notification.ChatNotifier
 import com.melendez.caelum.util.notification.replyNotificationText
@@ -76,11 +80,21 @@ class ProphetsViewModel(
     private val parsingIds = mutableSetOf<Long>()
 
     init {
-        // A provider being added, removed or switched changes whether the assistant is configured,
-        // so the flag follows the stored providers instead of being read once at construction
+        // A provider being added, removed or switched changes whether the assistant is configured
+        // and whether its built-in web search can be used, so both follow the stored providers
+        // instead of being read once at construction.
         viewModelScope.launch {
-            deps.llmProviderRepository.providers.collect {
-                _uiState.value = _uiState.value.copy(isConfigured = deps.llmService.isConfigured())
+            deps.llmProviderRepository.providers.collect { providers ->
+                val active = providers.firstOrNull { it.isActive }
+                val supported = active != null &&
+                        LlmProviderOption.from(active.optionValue)
+                            .webSearchCapability().isSupported
+                val storedSearch = deps.settingsRepository.currentSettings()?.searchEnabled ?: false
+                _uiState.value = _uiState.value.copy(
+                    isConfigured = deps.llmService.isConfigured(),
+                    searchSupported = supported,
+                    searchEnabled = storedSearch && supported
+                )
             }
         }
         viewModelScope.launch {
@@ -123,6 +137,13 @@ class ProphetsViewModel(
 
     fun setShowSessions(show: Boolean) {
         _uiState.value = _uiState.value.copy(showSessions = show)
+    }
+
+    /** Toggles web search for the next message; ignored when the provider has no built-in search. */
+    fun setSearchEnabled(enabled: Boolean) {
+        if (enabled && !_uiState.value.searchSupported) return
+        _uiState.value = _uiState.value.copy(searchEnabled = enabled)
+        viewModelScope.launch { deps.settingsRepository.updateSearchEnabled(enabled) }
     }
 
     fun newSession() {
@@ -237,6 +258,11 @@ class ProphetsViewModel(
                 // history only carries user/assistant text, so without this the model loses all
                 // score data as soon as the student asks a follow-up question.
                 val context = buildContext()
+                val webSearch = if (_uiState.value.searchEnabled) {
+                    deps.llmService.webSearchCapability()
+                } else {
+                    WebSearchCapability.NONE
+                }
 
                 val result = completeWithNetworkRetry(
                     maxRetries = maxRetries,
@@ -267,7 +293,8 @@ class ProphetsViewModel(
                                         _uiState.value.streamingReasoning.orEmpty() + delta
                                 )
                                 renderMessages()
-                            }
+                            },
+                            webSearch = webSearch
                         )
                     }
                 )
@@ -281,6 +308,9 @@ class ProphetsViewModel(
                     _uiState.value = _uiState.value.copy(message = messageFor(result))
                 }
 
+                // Only the pages the model actually cited are kept, so the chips match the answer.
+                val citedSources = CitationParser.citedSources(result.content, result.sources)
+
                 // Only persist real model output. A plain failure with no partial answer is surfaced
                 // via the Snackbar and must not leave an error bubble in the transcript. A cancelled
                 // stream keeps whatever arrived, shown as a normal (not red) bubble. A thought-only
@@ -290,7 +320,8 @@ class ProphetsViewModel(
                         sessionId,
                         "assistant",
                         result.content,
-                        result.reasoning
+                        result.reasoning,
+                        citedSources
                     )
                     deps.chatRepository.touchSession(sessionId)
                 }
@@ -428,15 +459,16 @@ class ProphetsViewModel(
     }
 
     private fun renderMessages() {
-        val base = persistedMessages.map { (val id, val role, val content, val reasoning) ->
+        val base = persistedMessages.map { message ->
             ChatMessageUi(
-                id = id,
-                role = role,
-                content = content,
-                reasoning = reasoning,
-                markdownState = markdownCache[id]
+                id = message.id,
+                role = message.role,
+                content = message.content,
+                reasoning = message.reasoning,
+                sources = deps.chatRepository.sourcesOf(message),
+                markdownState = markdownCache[message.id]
             )
-                .also { ensureParsed(id, role, content) }
+                .also { ensureParsed(message.id, message.role, message.content) }
         }
         val streaming = _uiState.value.streamingText
         val streamingReasoning = _uiState.value.streamingReasoning

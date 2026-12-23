@@ -280,6 +280,11 @@
     <string name="llm_thinking">Thinking…</string>
     <string name="llm_expand_thinking">Show thought process</string>
     <string name="llm_collapse_thinking">Hide thought process</string>
+    <string name="llm_search_toggle">Web search</string>
+    <string name="llm_search_supported">Web search: supported</string>
+    <string name="llm_search_unsupported">Web search: not supported</string>
+    <string name="llm_sources">Sources</string>
+    <string name="llm_open_source">Open page</string>
     <string name="llm_privacy_note">Your messages and exam data are sent to the selected model provider.</string>
     <string name="llm_error_not_configured">The assistant is not configured</string>
     <string name="llm_error_network">Network error. Check your connection and try again.</string>

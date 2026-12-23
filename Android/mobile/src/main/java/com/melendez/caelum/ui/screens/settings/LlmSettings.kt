@@ -56,6 +56,8 @@ import com.melendez.caelum.ui.components.SharedTopBar
 import com.melendez.caelum.ui.navigation.Navigator
 import com.melendez.caelum.ui.viewmodel.settings.LlmProviderUi
 import com.melendez.caelum.ui.viewmodel.settings.LlmSettingsViewModel
+import com.melendez.caelum.util.llm.LlmProviderOption
+import com.melendez.caelum.util.llm.webSearchCapability
 import com.melendez.caelum.util.settings.PreferenceUtil
 
 @Composable
@@ -217,6 +219,19 @@ private fun ProviderRow(
                 provider = provider,
                 onModelChange = onModelChange
             )
+            if (provider.isActive) {
+                val supported = LlmProviderOption.from(provider.optionValue)
+                    .webSearchCapability().isSupported
+                Text(
+                    text = stringResource(
+                        if (supported) R.string.llm_search_supported
+                        else R.string.llm_search_unsupported
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 48.dp, top = 4.dp)
+                )
+            }
             provider.modelsError?.let { error ->
                 Text(
                     text = error,

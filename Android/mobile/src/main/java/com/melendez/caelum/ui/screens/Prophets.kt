@@ -1,12 +1,14 @@
 package com.melendez.caelum.ui.screens
 
 import android.app.Application
+import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,15 +36,19 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -67,7 +73,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -83,6 +91,7 @@ import com.melendez.caelum.ui.navigation.Navigator
 import com.melendez.caelum.ui.viewmodel.prophets.ChatMessageUi
 import com.melendez.caelum.ui.viewmodel.prophets.ChatSessionUi
 import com.melendez.caelum.ui.viewmodel.prophets.ProphetsViewModel
+import com.melendez.caelum.util.llm.SearchSource
 import com.mikepenz.markdown.m3.Markdown
 
 @Composable
@@ -248,9 +257,12 @@ fun Prophets(
             ChatInputBar(
                 draftState = viewModel.draftState,
                 isGenerating = uiState.isGenerating,
+                searchEnabled = uiState.searchEnabled,
+                searchSupported = uiState.searchSupported,
                 haptics = haptics,
                 onSend = viewModel::send,
-                onStop = viewModel::stop
+                onStop = viewModel::stop,
+                onSearchToggle = viewModel::setSearchEnabled
             )
         }
     }
@@ -355,8 +367,50 @@ private fun ChatBubble(message: ChatMessageUi) {
                     }
                 }
             }
+            if (message.sources.isNotEmpty()) {
+                if (showAnswerRow) Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.llm_sources),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    message.sources.forEach { source ->
+                        SourceChip(source)
+                    }
+                }
+            }
         }
     }
+}
+
+/** One cited page, labelled with the number the answer used for it. */
+@Composable
+private fun SourceChip(source: SearchSource) {
+    val context = LocalContext.current
+    AssistChip(
+        onClick = {
+            runCatching {
+                context.startActivity(Intent(Intent.ACTION_VIEW, source.url.toUri()))
+            }.getOrElse { }
+        },
+        modifier = Modifier.widthIn(max = 220.dp),
+        label = {
+            Text(
+                text = "[${source.index}] ${source.title.ifBlank { source.url }}",
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        leadingIcon = {
+            Icon(
+                imageVector = Icons.Rounded.Link,
+                contentDescription = stringResource(R.string.llm_open_source),
+                modifier = Modifier.size(16.dp)
+            )
+        }
+    )
 }
 
 /**
@@ -430,9 +484,12 @@ private fun ReasoningSection(reasoning: String, isStreaming: Boolean) {
 private fun ChatInputBar(
     draftState: TextFieldState,
     isGenerating: Boolean,
+    searchEnabled: Boolean,
+    searchSupported: Boolean,
     haptics: HapticFeedback?,
     onSend: () -> Unit,
-    onStop: () -> Unit
+    onStop: () -> Unit,
+    onSearchToggle: (Boolean) -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -448,7 +505,25 @@ private fun ChatInputBar(
             lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 4),
             enabled = !isGenerating
         )
-        Spacer(modifier = Modifier.width(8.dp))
+        IconToggleButton(
+            checked = searchEnabled,
+            onCheckedChange = {
+                haptics?.tap()
+                onSearchToggle(it)
+            },
+            enabled = searchSupported && !isGenerating
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Public,
+                contentDescription = stringResource(R.string.llm_search_toggle),
+                tint = if (searchEnabled) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            )
+        }
+        Spacer(modifier = Modifier.width(4.dp))
         FilledIconButton(
             onClick = {
                 if (isGenerating) {

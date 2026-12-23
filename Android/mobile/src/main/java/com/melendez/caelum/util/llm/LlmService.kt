@@ -25,18 +25,26 @@ class LlmService(
     /** Cancels the in-flight completion, e.g. when the user presses stop. */
     fun cancelActive() = client.cancelActive()
 
+    /** The built-in web search capability of the active provider. */
+    suspend fun webSearchCapability(): WebSearchCapability {
+        val active = config.currentConfig() ?: return WebSearchCapability.NONE
+        return LlmProviderOption.from(active.optionValue).webSearchCapability()
+    }
+
     /**
      * Sends the conversation and streams the reply through [progress] and, when the model emits
-     * one, its thought process through [reasoningProgress]. The system prompt is only stated on the
-     * session's first request; the exam data is labelled as data and kept out of the history the
-     * student sees.
+     * one, its thought process through [reasoningProgress]. [webSearch] enables the provider's
+     * built-in search, and its cited pages come back in [LlmResult.sources]. The system prompt is
+     * only stated on the session's first request; the exam data is labelled as data and kept out of
+     * the history the student sees.
      */
     suspend fun complete(
         history: List<LlmMessage>,
         context: String? = null,
         progress: ((String) -> Unit)? = null,
         reasoningProgress: ((String) -> Unit)? = null,
-        includeSystemPrompt: Boolean = true
+        includeSystemPrompt: Boolean = true,
+        webSearch: WebSearchCapability = WebSearchCapability.NONE
     ): LlmResult {
         (val baseUrl, val model, val apiKey) = config.currentConfig() ?: return LlmResult.failure(
             LlmErrorKind.NOT_CONFIGURED
@@ -62,7 +70,8 @@ class LlmService(
             model,
             messages,
             progress = progress,
-            reasoningProgress = reasoningProgress
+            reasoningProgress = reasoningProgress,
+            webSearch = webSearch
         )
     }
 

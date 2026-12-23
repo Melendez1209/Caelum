@@ -276,6 +276,11 @@
     <string name="llm_thinking">思考中…</string>
     <string name="llm_expand_thinking">展開思考過程</string>
     <string name="llm_collapse_thinking">收起思考過程</string>
+    <string name="llm_search_toggle">聯網搜索</string>
+    <string name="llm_search_supported">聯網搜索：支援</string>
+    <string name="llm_search_unsupported">聯網搜索：不支援</string>
+    <string name="llm_sources">引用來源</string>
+    <string name="llm_open_source">開啟網頁</string>
     <string name="llm_privacy_note">你的訊息與考試資料將傳送給所選的模型提供商。</string>
     <string name="llm_error_not_configured">助手尚未設定</string>
     <string name="llm_error_network">網路錯誤，請檢查網路連線後重試。</string>

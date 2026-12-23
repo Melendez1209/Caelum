@@ -15,15 +15,20 @@ suspend fun completeWithNetworkRetry(
 ): LlmResult {
     var bestContent = ""
     var bestReasoning = ""
+    var bestSources: List<SearchSource> = emptyList()
     var lastResult: LlmResult? = null
 
     for (retry in 0..maxRetries) {
         if (retry > 0) onRetry(retry)
 
         val result = attempt()
-        if (result.content.length > bestContent.length || (result.content.length == bestContent.length && result.reasoning.length > bestReasoning.length)) {
+        if (result.content.length > bestContent.length ||
+            (result.content.length == bestContent.length &&
+                    result.reasoning.length > bestReasoning.length)
+        ) {
             bestContent = result.content
             bestReasoning = result.reasoning
+            bestSources = result.sources
         }
         lastResult = result
 
@@ -31,5 +36,9 @@ suspend fun completeWithNetworkRetry(
     }
 
     val failed = lastResult ?: return LlmResult.failure(LlmErrorKind.UNKNOWN)
-    return failed.copy(content = bestContent, reasoning = bestReasoning)
+    return failed.copy(
+        content = bestContent,
+        reasoning = bestReasoning,
+        sources = bestSources
+    )
 }

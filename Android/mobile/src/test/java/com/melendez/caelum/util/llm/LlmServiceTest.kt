@@ -61,6 +61,19 @@ class LlmServiceTest {
     }
 
     @Test
+    fun completeForwardsWebSearchCapability() = runBlocking {
+        val client = RecordingLlmClient()
+        val service = LlmService(FakeConfigSource(configured()), FakeStrings(), client)
+
+        service.complete(
+            listOf(LlmMessage.user("hi")),
+            webSearch = WebSearchCapability.QWEN
+        )
+
+        assertEquals(WebSearchCapability.QWEN, client.capturedWebSearch)
+    }
+
+    @Test
     fun completeFailsWhenNothingIsConfigured() = runBlocking {
         val service = LlmService(FakeConfigSource(null), FakeStrings(), RecordingLlmClient())
 

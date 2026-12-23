@@ -37,6 +37,8 @@ data class Settings(
     // Notify when an assistant reply finishes or is interrupted while the student is away from
     // the chat screen
     val chatNotificationEnabled: Boolean = true,
+    // Whether the chat's per-message web search toggle was left on
+    val searchEnabled: Boolean = false,
     // Receive exam reminders and app announcements over Firebase Cloud Messaging
     val pushNotificationEnabled: Boolean = true
 )

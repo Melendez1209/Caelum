@@ -85,4 +85,7 @@ interface SettingsDao {
 
     @Query("UPDATE settings SET pushNotificationEnabled = :enabled WHERE id = 1")
     suspend fun updatePushNotificationEnabled(enabled: Boolean)
+
+    @Query("UPDATE settings SET searchEnabled = :enabled WHERE id = 1")
+    suspend fun updateSearchEnabled(enabled: Boolean)
 }

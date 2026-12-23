@@ -126,6 +126,73 @@ class LlmClientTest {
     }
 
     @Test
+    fun qwenSearchAddsEnableSearch() = runBlocking {
+        val bodies = mutableListOf<String>()
+        val client = clientCapturingBody(bodies, 200, "{}", "application/json")
+
+        client.complete(
+            "https://api.example.com", "key", "model",
+            listOf(LlmMessage.user("hi")),
+            webSearch = WebSearchCapability.QWEN
+        )
+
+        val body = bodies.single()
+        assertTrue(body.contains("\"enable_search\":true"))
+        assertTrue(body.contains("\"search_options\""))
+    }
+
+    @Test
+    fun kimiSearchAddsBuiltinWebSearchTool() = runBlocking {
+        val bodies = mutableListOf<String>()
+        val client = clientCapturingBody(bodies, 200, "{}", "application/json")
+
+        client.complete(
+            "https://api.example.com", "key", "model",
+            listOf(LlmMessage.user("hi")),
+            webSearch = WebSearchCapability.KIMI
+        )
+
+        val body = bodies.single()
+        assertTrue(body.contains("\"builtin_function\""))
+        assertTrue(body.contains($$"$web_search"))
+        assertTrue(body.contains("\"tool_choice\":\"auto\""))
+    }
+
+    @Test
+    fun parsesQwenSearchInfo() = runBlocking {
+        val json = "{\"choices\":[{\"message\":{\"content\":\"answer ^[1]\"}}]," +
+                "\"search_info\":[{\"title\":\"T\",\"link\":\"https://a\",\"snippet\":\"S\"}]}"
+        val client = clientReturning(200, json, "application/json")
+
+        (val isSuccess, val sources) = client.complete(
+            "https://api.example.com", "key", "model",
+            listOf(LlmMessage.user("hi"))
+        )
+
+        assertTrue(isSuccess)
+        assertEquals(1, sources.size)
+        assertEquals("T", sources[0].title)
+        assertEquals("https://a", sources[0].url)
+    }
+
+    @Test
+    fun parsesSearchResultsFromTheMessage() = runBlocking {
+        val json = "{\"choices\":[{\"message\":{\"content\":\"answer [1]\"," +
+                "\"search_results\":[{\"title\":\"T\",\"url\":\"https://a\",\"content\":\"S\"}]}}]}"
+        val client = clientReturning(200, json, "application/json")
+
+        (val isSuccess, val sources) = client.complete(
+            "https://api.example.com", "key", "model",
+            listOf(LlmMessage.user("hi"))
+        )
+
+        assertTrue(isSuccess)
+        assertEquals(1, sources.size)
+        assertEquals("https://a", sources[0].url)
+        assertEquals("S", sources[0].snippet)
+    }
+
+    @Test
     fun mapsHttpErrors() = runBlocking {
         val cases = mapOf(
             401 to LlmErrorKind.UNAUTHORIZED,
@@ -214,6 +281,30 @@ class LlmClientTest {
         contentType: String
     ): OpenAiCompatibleLlmClient {
         val interceptor = Interceptor { chain ->
+            Response.Builder()
+                .request(chain.request())
+                .protocol(okhttp3.Protocol.HTTP_1_1)
+                .code(code)
+                .message("test")
+                .header("Content-Type", contentType)
+                .body(body.toResponseBody(contentType.toMediaTypeOrNull()))
+                .build()
+        }
+        return OpenAiCompatibleLlmClient(OkHttpClient.Builder().addInterceptor(interceptor).build())
+    }
+
+    private fun clientCapturingBody(
+        bodies: MutableList<String>,
+        code: Int,
+        body: String,
+        contentType: String
+    ): OpenAiCompatibleLlmClient {
+        val interceptor = Interceptor { chain ->
+            chain.request().body?.let { requestBody ->
+                val buffer = okio.Buffer()
+                requestBody.writeTo(buffer)
+                bodies += buffer.readUtf8()
+            }
             Response.Builder()
                 .request(chain.request())
                 .protocol(okhttp3.Protocol.HTTP_1_1)

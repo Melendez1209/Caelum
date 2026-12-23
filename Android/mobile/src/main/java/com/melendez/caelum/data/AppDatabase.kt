@@ -31,10 +31,10 @@ import java.io.File
         AiSummary::class
     ],
     // Bumped when the AI summary table (2), the privacy flags (3), the lock timeout (4), the
-    // assistant reply notification switch (5), the push notification switch (6) and the assistant
-    // thought process column (7) were added; the pre-release database is rebuilt destructively
-    // rather than migrated
-    version = 7,
+    // assistant reply notification switch (5), the push notification switch (6), the assistant
+    // thought process column (7) and the cited web sources column (8) were added; the pre-release
+    // database is rebuilt destructively rather than migrated
+    version = 8,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

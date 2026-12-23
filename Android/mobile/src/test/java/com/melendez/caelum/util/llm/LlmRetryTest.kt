@@ -112,4 +112,23 @@ class LlmRetryTest {
         assertEquals("a much longer partial answer", content1)
         assertEquals("the thought that belongs to it", reasoning1)
     }
+
+    @Test
+    fun `the sources belonging to the longest partial answer survive`() = runBlocking {
+        val source = SearchSource(1, "Title", "https://example.com")
+        val attempts = ArrayDeque(
+            listOf(
+                Triple("short", "first", emptyList()),
+                Triple("a much longer partial answer", "second", listOf(source)),
+                Triple("mid", "third", emptyList())
+            )
+        )
+
+        val result = completeWithNetworkRetry(maxRetries = 2) {
+            val [content, reasoning, sources] = attempts.removeFirst()
+            LlmResult.failure(LlmErrorKind.NETWORK, "down", content, reasoning, sources)
+        }
+
+        assertEquals(listOf(source), result.sources)
+    }
 }

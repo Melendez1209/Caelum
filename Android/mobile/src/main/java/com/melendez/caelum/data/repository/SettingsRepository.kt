@@ -107,4 +107,8 @@ class SettingsRepository(private val settingsDao: SettingsDao) {
     suspend fun updatePushNotificationEnabled(enabled: Boolean) {
         settingsDao.updatePushNotificationEnabled(enabled)
     }
+
+    suspend fun updateSearchEnabled(enabled: Boolean) {
+        settingsDao.updateSearchEnabled(enabled)
+    }
 }

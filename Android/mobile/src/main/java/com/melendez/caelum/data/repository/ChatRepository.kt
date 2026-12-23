@@ -5,6 +5,9 @@ import com.melendez.caelum.data.AppDatabase
 import com.melendez.caelum.data.dao.ChatDao
 import com.melendez.caelum.data.entity.ChatMessage
 import com.melendez.caelum.data.entity.ChatSession
+import com.melendez.caelum.util.llm.SearchSource
+import com.melendez.caelum.util.llm.decodeSources
+import com.melendez.caelum.util.llm.encodeSources
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -46,15 +49,20 @@ class ChatRepository(private val database: AppDatabase) {
         sessionId: Long,
         role: String,
         content: String,
-        reasoning: String = ""
+        reasoning: String = "",
+        sources: List<SearchSource> = emptyList()
     ): Long = chatDao.insertMessage(
         ChatMessage(
             sessionId = sessionId,
             role = role,
             content = content,
-            reasoning = reasoning
+            reasoning = reasoning,
+            sources = sources.encodeSources()
         )
     )
+
+    /** The cited web pages stored with a message, empty for plain replies. */
+    fun sourcesOf(message: ChatMessage): List<SearchSource> = message.sources.decodeSources()
 
     suspend fun getMessagesSync(sessionId: Long): List<ChatMessage> =
         chatDao.getMessagesSync(sessionId)
