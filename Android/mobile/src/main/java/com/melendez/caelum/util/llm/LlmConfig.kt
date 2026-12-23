@@ -5,8 +5,8 @@ data class LlmProviderConfig(
     val baseUrl: String,
     val model: String,
     val apiKey: String,
-    /** Which preset the provider came from, used to pick its web search capability. */
-    val optionValue: Int = LlmProviderOption.CUSTOM.value
+    /** Which preset the provider came from, or null when the endpoint was typed by hand. */
+    val optionValue: Int? = null
 )
 
 /** Supplies the active provider configuration to the assistant service, so it can be faked in tests. */

@@ -3,7 +3,10 @@ package com.melendez.caelum.util.llm
 import androidx.annotation.StringRes
 import com.melendez.caelum.R
 
-/** Which preset a provider was added from; custom providers are filled in by the user. */
+/**
+ * Which preset a provider was added from. A hand-typed endpoint has no preset and is stored with
+ * [NONE_VALUE].
+ */
 enum class LlmProviderOption(val value: Int, @StringRes val labelRes: Int) {
     LONG_CAT(1, R.string.llm_provider_longcat),
     DOUBAO(2, R.string.llm_provider_doubao),
@@ -11,12 +14,14 @@ enum class LlmProviderOption(val value: Int, @StringRes val labelRes: Int) {
     QWEN(4, R.string.llm_provider_qwen),
     DEEPSEEK(5, R.string.llm_provider_deepseek),
     MIMO(6, R.string.llm_provider_mimo),
-    KIMI(7, R.string.llm_provider_kimi),
-    CUSTOM(8, R.string.llm_provider_custom);
+    KIMI(7, R.string.llm_provider_kimi);
 
     companion object {
-        fun from(value: Int): LlmProviderOption =
-            entries.firstOrNull { it.value == value } ?: CUSTOM
+        /** Stored value for a provider typed by hand, with no preset. */
+        const val NONE_VALUE = 0
+
+        fun from(value: Int): LlmProviderOption? =
+            entries.firstOrNull { it.value == value }
     }
 }
 
@@ -74,8 +79,6 @@ object LlmProviderPresets {
         "kimi-k3.1-pro"
     )
 
-    val CUSTOM = LlmProviderPreset(LlmProviderOption.CUSTOM, "", "")
-
     fun find(option: LlmProviderOption): LlmProviderPreset = when (option) {
         LlmProviderOption.LONG_CAT -> LONG_CAT
         LlmProviderOption.DOUBAO -> DOUBAO
@@ -84,7 +87,6 @@ object LlmProviderPresets {
         LlmProviderOption.DEEPSEEK -> DEEPSEEK
         LlmProviderOption.MIMO -> MIMO
         LlmProviderOption.KIMI -> KIMI
-        LlmProviderOption.CUSTOM -> CUSTOM
     }
 }
 

@@ -254,7 +254,6 @@
     <string name="llm_provider_deepseek">DeepSeek</string>
     <string name="llm_provider_mimo">小米 MiMo</string>
     <string name="llm_provider_kimi">Kimi</string>
-    <string name="llm_provider_custom">自訂</string>
     <string name="llm_base_url">API 伺服器位址</string>
     <string name="llm_model">模型名稱</string>
     <string name="llm_api_key_hint">貼上你的 API 金鑰</string>

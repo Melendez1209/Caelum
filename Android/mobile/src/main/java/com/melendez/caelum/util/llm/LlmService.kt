@@ -27,8 +27,9 @@ class LlmService(
 
     /** The built-in web search capability of the active provider. */
     suspend fun webSearchCapability(): WebSearchCapability {
-        val active = config.currentConfig() ?: return WebSearchCapability.NONE
-        return LlmProviderOption.from(active.optionValue).webSearchCapability()
+        val option = config.currentConfig()?.optionValue?.let(LlmProviderOption::from)
+            ?: return WebSearchCapability.NONE
+        return option.webSearchCapability()
     }
 
     /**

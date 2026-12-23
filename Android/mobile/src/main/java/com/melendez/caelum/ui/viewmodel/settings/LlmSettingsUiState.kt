@@ -9,7 +9,7 @@ data class LlmProviderUi(
     val model: String,
     /** Never rendered; only used to request the local-network permission when it is local. */
     val baseUrl: String,
-    val optionValue: Int = LlmProviderOption.CUSTOM.value,
+    val optionValue: Int = LlmProviderOption.NONE_VALUE,
     val models: List<String> = emptyList(),
     val modelsLoading: Boolean = false,
     val modelsError: String? = null,

@@ -20,8 +20,7 @@ class WebSearchCapabilityTest {
         listOf(
             LlmProviderOption.LONG_CAT,
             LlmProviderOption.DEEPSEEK,
-            LlmProviderOption.MIMO,
-            LlmProviderOption.CUSTOM
+            LlmProviderOption.MIMO
         ).forEach { option ->
             assertEquals(WebSearchCapability.NONE, option.webSearchCapability())
         }

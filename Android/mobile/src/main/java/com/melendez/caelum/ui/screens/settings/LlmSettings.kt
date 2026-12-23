@@ -221,7 +221,7 @@ private fun ProviderRow(
             )
             if (provider.isActive) {
                 val supported = LlmProviderOption.from(provider.optionValue)
-                    .webSearchCapability().isSupported
+                    ?.webSearchCapability()?.isSupported == true
                 Text(
                     text = stringResource(
                         if (supported) R.string.llm_search_supported

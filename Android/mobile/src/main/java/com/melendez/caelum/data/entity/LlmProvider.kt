@@ -15,7 +15,7 @@ data class LlmProvider(
     val name: String,
     val baseUrl: String,
     val model: String,
-    val optionValue: Int = LlmProviderOption.CUSTOM.value,
+    val optionValue: Int = LlmProviderOption.NONE_VALUE,
     /** Model ids the provider exposed last time they were fetched, newline-joined, for the picker. */
     val models: String = "",
     val isActive: Boolean = false,

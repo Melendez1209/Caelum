@@ -86,9 +86,8 @@ class ProphetsViewModel(
         viewModelScope.launch {
             deps.llmProviderRepository.providers.collect { providers ->
                 val active = providers.firstOrNull { it.isActive }
-                val supported = active != null &&
-                        LlmProviderOption.from(active.optionValue)
-                            .webSearchCapability().isSupported
+                val option = active?.let { LlmProviderOption.from(it.optionValue) }
+                val supported = option?.webSearchCapability()?.isSupported == true
                 val storedSearch = deps.settingsRepository.currentSettings()?.searchEnabled ?: false
                 _uiState.value = _uiState.value.copy(
                     isConfigured = deps.llmService.isConfigured(),

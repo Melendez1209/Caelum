@@ -257,7 +257,6 @@
     <string name="llm_provider_deepseek">DeepSeek</string>
     <string name="llm_provider_mimo">MiMo</string>
     <string name="llm_provider_kimi">Kimi</string>
-    <string name="llm_provider_custom">Custom</string>
     <string name="llm_base_url">API base URL</string>
     <string name="llm_model">Model name</string>
     <string name="llm_api_key_hint">Paste your API key</string>
