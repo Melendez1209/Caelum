@@ -96,11 +96,6 @@ private fun Credits_Content(modifier: Modifier = Modifier) {
             Apache,
             "https://github.com/firebase/firebase-android-sdk"
         ),
-        Dependency(
-            "Google Play Services Ads",
-            Apache,
-            "https://mvnrepository.com/artifact/com.google.android.gms/play-services-ads"
-        ),
 
         // Lifecycle
         Dependency("Activity KTX", Apache, "https://github.com/androidx/androidx"),

@@ -8,9 +8,7 @@ import android.content.IntentFilter
 import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ProcessLifecycleOwner
-import com.google.android.gms.ads.MobileAds
 import com.google.firebase.appcheck.FirebaseAppCheck
-import com.melendez.caelum.util.AppOpenAdManager
 import com.melendez.caelum.util.appCheckProviderFactory
 import com.melendez.caelum.util.biometric.AppLockLifecycleObserver
 import com.melendez.caelum.util.biometric.AppLockState
@@ -18,19 +16,12 @@ import com.melendez.caelum.util.notification.ChatKeepAliveService
 import com.melendez.caelum.util.notification.ChatNotifier
 import com.melendez.caelum.util.notification.PushNotifier
 import com.melendez.caelum.util.settings.PreferenceUtil
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 
 class App : Application() {
     private val TAG = "CaelumApp"
-    lateinit var appOpenAdManager: AppOpenAdManager
-
-    // Application-level CoroutineScope
-    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     // Flag to track database initialisation status
     @Volatile
@@ -69,19 +60,6 @@ class App : Application() {
 
         // Initialise database synchronously with timeout to prevent blocking too long
         initializeDatabase()
-
-        // Initialise ads in background ONLY after database is ready
-        applicationScope.launch {
-            try {
-                Log.d(TAG, "Database is ready, initializing ads")
-                MobileAds.initialize(this@App) {}
-                appOpenAdManager = AppOpenAdManager(this@App)
-                appOpenAdManager.loadAd(this@App)
-                Log.d(TAG, "Ad initialization completed")
-            } catch (e: Exception) {
-                Log.e(TAG, "Ad initialization failed: ${e.message}", e)
-            }
-        }
     }
 
     /**

@@ -26,7 +26,6 @@ firebaseAuthKtx = "23.2.1"
 firebaseAppCheck = "20.1.1"
 firebaseMessagingKtx = "24.1.2"
 googleServices = "4.6.0"
-playServicesAds = "25.6.0"
 
 # Credentials
 credentials = "1.7.0-alpha03"
@@ -97,7 +96,6 @@ firebase-appcheck-playintegrity = { module = "com.google.firebase:firebase-appch
 firebase-auth-ktx = { group = "com.google.firebase", name = "firebase-auth-ktx", version.ref = "firebaseAuthKtx" }
 firebase-messaging-ktx = { group = "com.google.firebase", name = "firebase-messaging-ktx", version.ref = "firebaseMessagingKtx" }
 google-services = { group = "com.google.gms", name = "google-services", version.ref = "googleServices" }
-play-services-ads = { group = "com.google.android.gms", name = "play-services-ads", version.ref = "playServicesAds" }
 
 # Credentials
 credentials = { group = "androidx.credentials", name = "credentials", version.ref = "credentials" }

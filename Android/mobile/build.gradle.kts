@@ -80,7 +80,6 @@ dependencies {
     implementation(libs.credentials)
     implementation(libs.credentials.play.services.auth)
     implementation(libs.googleid)
-    implementation(libs.play.services.ads)
 
     implementation(libs.activity.ktx)
     implementation(libs.activity.compose)
