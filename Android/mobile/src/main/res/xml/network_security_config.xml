@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <base-config cleartextTrafficPermitted="false">
+    <!--
+        Cleartext is permitted so the assistant can reach a self-hosted model on the student's own
+        network (for example Ollama on http://192.168.x.x:11434). HTTPS endpoints keep using TLS;
+        the app never downgrades an https:// URL. Remote providers should still use HTTPS.
+    -->
+    <base-config cleartextTrafficPermitted="true">
         <trust-anchors>
             <certificates src="system" />
             <certificates src="user" />
