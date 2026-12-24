@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="Theme.Caelum" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/launch_background</item>
+        <!-- Android 12+ draws the splash from this colour instead of the window background -->
+        <item name="android:windowSplashScreenBackground">@color/launch_background</item>
+    </style>
+</resources>
