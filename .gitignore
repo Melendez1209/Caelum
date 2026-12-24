@@ -70,6 +70,8 @@ AppPackages/
 *.dex
 local.properties
 proguard/
+Android/mobile/release/
+Android/mobile/schemas/
 
 # HarmonyOS
 .hvigor/
