@@ -159,9 +159,9 @@ private fun Credits_Content(modifier: Modifier = Modifier) {
             "https://github.com/androidx/androidx"
         ),
 
-        // Accompanist
+        // Accompanist, forked into ui/components/PagerIndicator.kt
         Dependency(
-            "Accompanist Pager Indicators",
+            "Accompanist Pager Indicators (forked)",
             Apache,
             "https://github.com/google/accompanist"
         )
@@ -187,12 +187,12 @@ private fun Credits_Content(modifier: Modifier = Modifier) {
             }
 
         }
-        items(dependencies) { dependency ->
+        items(dependencies) { (val title, val license, val url) ->
             CreditItem(
-                title = dependency.title,
-                license = dependency.license
+                title = title,
+                license = license
             ) {
-                openUrl(dependency.url, context)
+                openUrl(url, context)
             }
         }
     }

@@ -45,10 +45,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.google.accompanist.pager.HorizontalPagerIndicator
 import com.melendez.caelum.R
 import com.melendez.caelum.ui.components.Haptics.select
 import com.melendez.caelum.ui.components.Haptics.tap
+import com.melendez.caelum.ui.components.HorizontalPagerIndicator
 import com.melendez.caelum.ui.components.generalsets.RegionField
 import com.melendez.caelum.ui.components.generalsets.SubjectSelector
 import com.melendez.caelum.ui.components.rememberEnabledHaptics
@@ -125,12 +125,7 @@ fun Guide(navigator: Navigator) {
         // Page indicator
         HorizontalPagerIndicator(
             pagerState = pagerState,
-            pageCount = 5,
-            modifier = Modifier.padding(16.dp),
-            activeColor = MaterialTheme.colorScheme.primary,
-            inactiveColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
-            indicatorWidth = 10.dp,
-            spacing = 8.dp
+            modifier = Modifier.padding(16.dp)
         )
 
         Row(

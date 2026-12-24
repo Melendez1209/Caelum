@@ -99,8 +99,6 @@ dependencies {
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
 
-    implementation(libs.accompanist.pager.indicators)
-
     implementation(libs.vico.compose)
     implementation(libs.vico.compose.m3)
 
