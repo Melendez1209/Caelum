@@ -63,8 +63,8 @@
     <string name="compact">緊湊</string>
     <string name="standard">標準</string>
     <string name="list">清單</string>
-    <string name="expanded">Expanded</string>
-    <string name="collapsed">Collapsed</string>
+    <string name="expanded">已展開</string>
+    <string name="collapsed">已收合</string>
     <string name="sample">示例</string>
     <string name="multiselect_mode">多選模式</string>
 
@@ -184,7 +184,9 @@
     <string name="privacy_lock_timeout">自動鎖定時間</string>
     <string name="privacy_lock_timeout_desc">應用程式在後台停留超過所選時間後需要重新驗證</string>
     <string name="privacy_timeout_minutes">%1$d 分鐘</string>
-    <plurals name="privacy_timeout_hours"><item quantity="other">%1$d 小時</item></plurals>
+    <plurals name="privacy_timeout_hours">
+        <item quantity="other">%1$d 小時</item>
+    </plurals>
     <string name="privacy_pages">受保護頁面</string>
     <string name="privacy_page_detail">考試詳情</string>
     <string name="privacy_page_history">歷史記錄</string>

@@ -63,8 +63,8 @@
     <string name="compact">紧凑</string>
     <string name="standard">标准</string>
     <string name="list">列表</string>
-    <string name="expanded">Expanded</string>
-    <string name="collapsed">Collapsed</string>
+    <string name="expanded">已展开</string>
+    <string name="collapsed">已折叠</string>
     <string name="sample">示例</string>
     <string name="multiselect_mode">多选模式</string>
 
