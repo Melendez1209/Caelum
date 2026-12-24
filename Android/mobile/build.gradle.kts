@@ -1,18 +1,15 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
-    id("com.google.devtools.ksp")
-    id("com.google.gms.google-services")
-    id("org.jetbrains.kotlin.plugin.serialization") version "2.5.0"
+    alias(libs.plugins.google.services)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.kotlin.serialization)
 }
+
 android {
     namespace = "com.melendez.caelum"
-    compileSdk {
-        version = beta(38) {
-            minorApiLevel = 0
-            betaVersion = 1
-        }
-    }
+    compileSdk = 37
+    compileSdkMinor = 2
 
     defaultConfig {
         applicationId = "com.melendez.caelum"
@@ -57,6 +54,11 @@ android {
 
 kotlin {
     jvmToolchain(17)
+}
+
+ksp {
+    // Room writes one JSON file per schema version here; commit them so migrations can be tested
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 dependencies {
