@@ -3,15 +3,17 @@
 package com.melendez.caelum.ui.viewmodel
 
 import android.app.Activity
+import android.app.Application
 import android.content.Context
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.credentials.CredentialManager
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -24,11 +26,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
-class SignInViewModel : ViewModel() {
+class SignInViewModel(application: Application) : AndroidViewModel(application) {
     // Null while the project is not wired up to Google services; the sign-in entries then stay
     // inert and the screen shows an unavailable notice instead of crashing
     private val auth: FirebaseAuth? =
         runCatching { FirebaseAuth.getInstance() }.getOrNull()
+
+    private fun string(@StringRes resId: Int): String =
+        getApplication<Application>().getString(resId)
 
     val isAvailable: Boolean
         get() = auth != null
@@ -53,7 +58,7 @@ class SignInViewModel : ViewModel() {
                 _errorMessage.value = null
 
                 if (emailState.text.isBlank() || passwordState.text.isBlank()) {
-                    _errorMessage.value = "Email and password cannot be empty"
+                    _errorMessage.value = string(R.string.signin_email_password_empty)
                     return@launch
                 }
 
@@ -65,7 +70,7 @@ class SignInViewModel : ViewModel() {
                 _isSuccessful.value = true
             } catch (e: Exception) {
                 Log.e("SignInViewModel", "Login Failed", e)
-                _errorMessage.value = e.localizedMessage ?: "Login failed, please try again later"
+                _errorMessage.value = e.localizedMessage ?: string(R.string.signin_login_failed)
             } finally {
                 _isLoading.value = false
             }
@@ -79,7 +84,7 @@ class SignInViewModel : ViewModel() {
                 _errorMessage.value = null
 
                 if (emailState.text.isBlank() || passwordState.text.isBlank()) {
-                    _errorMessage.value = "Email and password cannot be empty"
+                    _errorMessage.value = string(R.string.signin_email_password_empty)
                     return@launch
                 }
 
@@ -92,7 +97,7 @@ class SignInViewModel : ViewModel() {
             } catch (e: Exception) {
                 Log.e("SignInViewModel", "Registration Failed", e)
                 _errorMessage.value =
-                    e.localizedMessage ?: "Registration failed, please try again later"
+                    e.localizedMessage ?: string(R.string.signin_registration_failed)
             } finally {
                 _isLoading.value = false
             }
@@ -126,7 +131,7 @@ class SignInViewModel : ViewModel() {
                     auth.signInWithCredential(credential).await()
                     _isSuccessful.value = true
                 } else {
-                    _errorMessage.value = "Google login failed. Please try again later."
+                    _errorMessage.value = string(R.string.signin_google_failed)
                 }
             } catch (e: GetCredentialCancellationException) {
                 // The user backed out of the account picker
@@ -135,15 +140,15 @@ class SignInViewModel : ViewModel() {
                 // No Google account is available on the device, or the provider returned no
                 // credential; the email and password form remains the fallback
                 Log.w("SignInViewModel", "No Google credential available", e)
-                _errorMessage.value = "No Google account available on this device"
+                _errorMessage.value = string(R.string.signin_no_google_account)
             } catch (e: GetCredentialException) {
                 Log.e("SignInViewModel", "Google login failed.", e)
                 _errorMessage.value =
-                    e.localizedMessage ?: "Google login failed. Please try again later."
+                    e.localizedMessage ?: string(R.string.signin_google_failed)
             } catch (e: Exception) {
                 Log.e("SignInViewModel", "Google login failed.", e)
                 _errorMessage.value =
-                    e.localizedMessage ?: "Google login failed, please try again later."
+                    e.localizedMessage ?: string(R.string.signin_google_failed)
             } finally {
                 _isLoading.value = false
             }
@@ -176,14 +181,14 @@ class SignInViewModel : ViewModel() {
                         .addOnFailureListener { e ->
                             Log.e("SignInViewModel", "GitHub login failed", e)
                             _errorMessage.value =
-                                e.localizedMessage ?: "GitHub login failed. Please try again later."
+                                e.localizedMessage ?: string(R.string.signin_github_failed)
                             _isLoading.value = false
                         }
                 }
             } catch (e: Exception) {
                 Log.e("SignInViewModel", "GitHub login failed", e)
                 _errorMessage.value =
-                    e.localizedMessage ?: "GitHub login failed. Please try again later."
+                    e.localizedMessage ?: string(R.string.signin_github_failed)
                 _isLoading.value = false
             }
         }

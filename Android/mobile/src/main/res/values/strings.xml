@@ -102,6 +102,12 @@
     <string name="password_hint">Enter your password</string>
     <string name="confirm_password">Confirm password</string>
     <string name="password_mismatch">Passwords do not match</string>
+    <string name="signin_email_password_empty">Email and password cannot be empty</string>
+    <string name="signin_login_failed">Login failed, please try again later</string>
+    <string name="signin_registration_failed">Registration failed, please try again later</string>
+    <string name="signin_google_failed">Google login failed. Please try again later.</string>
+    <string name="signin_no_google_account">No Google account available on this device</string>
+    <string name="signin_github_failed">GitHub login failed. Please try again later.</string>
     <string name="forgot_password">Forgot password?</string>
     <string name="no_account">Don\'t have an account?</string>
     <string name="has_account">Already have an account?</string>
