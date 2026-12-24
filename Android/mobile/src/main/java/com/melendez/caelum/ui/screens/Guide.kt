@@ -226,7 +226,7 @@ fun IdentitySelection(
                 Identity.TEACHER to R.string.teacher,
                 Identity.PARENT to R.string.parent,
             )
-            identityOptions.forEach { (constant, textRes) ->
+            identityOptions.forEach { [constant, textRes] ->
                 Row(
                     modifier =
                         Modifier
