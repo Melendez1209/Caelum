@@ -310,7 +310,6 @@
     <string name="llm_intro_title">启用 AI 助手</string>
     <string name="llm_intro_desc">先知可以分析你的考试并解答问题。添加模型提供商和 API 密钥即可开始，也可以稍后在设置中再添加。</string>
     <string name="llm_notification_channel_name">先知回答</string>
-    <string name="push_channel_id" translatable="false">fcm_default_channel</string>
     <string name="push_channel_name">更新与提醒</string>
     <string name="push_channel_description">考试提醒和应用公告</string>
     <string name="push_title_exam">考试提醒</string>

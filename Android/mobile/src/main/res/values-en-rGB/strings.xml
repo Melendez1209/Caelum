@@ -318,7 +318,6 @@
     <string name="llm_notification_reply_ready">Reply ready</string>
     <string name="llm_notification_stopped">Generation stopped</string>
     <string name="llm_notification_failed">Reply failed</string>
-    <string name="push_channel_id" translatable="false">fcm_default_channel</string>
     <string name="push_channel_name">Updates and reminders</string>
     <string name="push_channel_description">Exam reminders and app announcements</string>
     <string name="push_title_exam">Exam reminder</string>
