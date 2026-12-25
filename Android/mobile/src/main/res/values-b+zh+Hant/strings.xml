@@ -116,7 +116,6 @@
     <string name="google_sign_in">使用 Google 賬號登錄</string>
     <string name="github_sign_in">使用 GitHub 帳號登入</string>
     <string name="email_sign_in">使用郵箱登錄</string>
-    <string name="register_with_email">使用郵箱註冊</string>
 
     <!-- Settings -->
     <string name="follow_system">跟隨系統</string>

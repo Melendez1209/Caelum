@@ -116,7 +116,6 @@
     <string name="google_sign_in">使用谷歌账号登录</string>
     <string name="github_sign_in">使用 GitHub 账号登录</string>
     <string name="email_sign_in">使用邮箱登录</string>
-    <string name="register_with_email">使用邮箱注册</string>
 
     <!-- Settings -->
     <string name="follow_system">跟随系统</string>

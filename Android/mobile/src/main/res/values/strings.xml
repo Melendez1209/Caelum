@@ -115,7 +115,6 @@
     <string name="google_sign_in">Sign in with Google</string>
     <string name="github_sign_in">Sign in with GitHub</string>
     <string name="email_sign_in">Sign in with Email</string>
-    <string name="register_with_email">Register with Email</string>
 
     <!-- Settings -->
     <string name="follow_system">System</string>
