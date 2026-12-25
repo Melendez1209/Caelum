@@ -4,12 +4,17 @@
         Cleartext is permitted so the assistant can reach a self-hosted model on the student's own
         network (for example Ollama on http://192.168.x.x:11434). HTTPS endpoints keep using TLS;
         the app never downgrades an https:// URL. Remote providers should still use HTTPS.
+        User-installed CAs are trusted only in debug builds via debug-overrides.
     -->
     <base-config cleartextTrafficPermitted="true">
         <trust-anchors>
             <certificates src="system" />
-            <certificates src="user" />
         </trust-anchors>
         <certificateTransparency enabled="false" />
     </base-config>
+    <debug-overrides>
+        <trust-anchors>
+            <certificates src="user" />
+        </trust-anchors>
+    </debug-overrides>
 </network-security-config>
