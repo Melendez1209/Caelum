@@ -63,7 +63,9 @@ private fun Credits_Content(modifier: Modifier = Modifier) {
     val dependencies = listOf(
         // AndroidX dependencies
         Dependency("AndroidX Core", Apache, "https://github.com/androidx/androidx"),
+        Dependency("Biometric", Apache, "https://github.com/androidx/androidx"),
         Dependency("Coil Compose", Apache, "https://github.com/coil-kt/coil"),
+        Dependency("Credentials", Apache, "https://github.com/androidx/androidx"),
         Dependency(
             "Material Icons Extended",
             Apache,
@@ -74,6 +76,7 @@ private fun Credits_Content(modifier: Modifier = Modifier) {
             Apache,
             "https://github.com/androidx/androidx"
         ),
+        Dependency("Security Crypto", Apache, "https://github.com/androidx/androidx"),
 
         // Firebase
         Dependency(
@@ -95,6 +98,16 @@ private fun Credits_Content(modifier: Modifier = Modifier) {
             "Firebase Messaging",
             Apache,
             "https://github.com/firebase/firebase-android-sdk"
+        ),
+        Dependency(
+            "Firebase App Check",
+            Apache,
+            "https://github.com/firebase/firebase-android-sdk"
+        ),
+        Dependency(
+            "Google ID",
+            Apache,
+            "https://developer.android.com/identity/sign-in/credential-manager-siwg"
         ),
 
         // Lifecycle
@@ -157,6 +170,34 @@ private fun Credits_Content(modifier: Modifier = Modifier) {
             "Material 3 Window Size Class",
             Apache,
             "https://github.com/androidx/androidx"
+        ),
+        Dependency(
+            "Material Components",
+            Apache,
+            "https://github.com/material-components/material-components-android"
+        ),
+        Dependency(
+            "Material Color Utilities (bundled HCT)",
+            Apache,
+            "https://github.com/material-foundation/material-color-utilities"
+        ),
+
+        // Third-party
+        Dependency("OkHttp", Apache, "https://github.com/square/okhttp"),
+        Dependency(
+            "kotlinx.serialization",
+            Apache,
+            "https://github.com/Kotlin/kotlinx.serialization"
+        ),
+        Dependency(
+            "Vico",
+            Apache,
+            "https://github.com/patrykandpatrick/vico"
+        ),
+        Dependency(
+            "Multiplatform Markdown Renderer",
+            Apache,
+            "https://github.com/mikepenz/multiplatform-markdown-renderer"
         ),
 
         // Accompanist, forked into ui/components/PagerIndicator.kt
