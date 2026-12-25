@@ -33,10 +33,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -59,12 +59,19 @@ import com.melendez.caelum.util.settings.Identity
 import com.melendez.caelum.util.settings.PreferenceUtil
 import kotlinx.coroutines.launch
 
+private val stringSetSaver = listSaver<Set<String>, String>(
+    save = { it.toList() },
+    restore = { it.toSet() }
+)
+
 @Composable
 fun Guide(navigator: Navigator) {
-    var selectedIdentity by remember { mutableIntStateOf(Identity.STUDENT) }
-    var selectedGrade by remember { mutableIntStateOf(StudentGrade.NONE) }
-    var region by remember { mutableStateOf("") }
-    val selectedSubjects = remember { mutableStateOf(setOf<String>()) }
+    var selectedIdentity by rememberSaveable { mutableStateOf(Identity.STUDENT) }
+    var selectedGrade by rememberSaveable { mutableStateOf(StudentGrade.NONE) }
+    var region by rememberSaveable { mutableStateOf("") }
+    val selectedSubjects = rememberSaveable(stateSaver = stringSetSaver) {
+        mutableStateOf(setOf())
+    }
     val preferenceUtil: PreferenceUtil = viewModel()
 
     val pagerState = rememberPagerState { 5 }
