@@ -190,7 +190,7 @@
 
     <!-- Privacy -->
     <string name="privacy_settings">隱私</string>
-    <string name="privacy_settings_desc">生物辨識鎖定、防截圖與分享驗證</string>
+    <string name="privacy_settings_desc">生物辨識鎖定、防截圖、分享驗證與當機回報</string>
     <string name="privacy_biometric">生物辨識鎖定</string>
     <string name="privacy_biometric_desc">選擇需要驗證的頁面</string>
     <string name="privacy_biometric_enable">啟用生物辨識鎖定</string>
@@ -216,6 +216,8 @@
     <string name="privacy_verify_subtitle">確認是您本人後繼續</string>
     <string name="privacy_verify_action">驗證</string>
     <string name="privacy_verify_cancel">取消</string>
+    <string name="privacy_crash_reporting">當機回報</string>
+    <string name="privacy_crash_reporting_desc">傳送當機報告以協助修正問題，包含堆疊追蹤、裝置與應用程式版本，但不包含成績、聊天記錄或帳號資料。</string>
 
     <!-- Onboarding -->
     <string name="onboarding_welcome">歡迎使用 Caelum</string>

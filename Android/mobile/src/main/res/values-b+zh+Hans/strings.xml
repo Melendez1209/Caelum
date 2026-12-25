@@ -190,7 +190,7 @@
 
     <!-- Privacy -->
     <string name="privacy_settings">隐私</string>
-    <string name="privacy_settings_desc">生物识别锁定、防截屏与分享验证</string>
+    <string name="privacy_settings_desc">生物识别锁定、防截屏、分享验证与崩溃报告</string>
     <string name="privacy_biometric">生物识别锁定</string>
     <string name="privacy_biometric_desc">选择需要验证的页面</string>
     <string name="privacy_biometric_enable">启用生物识别锁定</string>
@@ -214,6 +214,8 @@
     <string name="privacy_verify_subtitle">确认是您本人后继续</string>
     <string name="privacy_verify_action">验证</string>
     <string name="privacy_verify_cancel">取消</string>
+    <string name="privacy_crash_reporting">崩溃报告</string>
+    <string name="privacy_crash_reporting_desc">发送崩溃报告以帮助修复问题，包含堆栈信息、设备和应用版本，但不包含成绩、聊天记录或账号信息。</string>
 
     <!-- Onboarding -->
     <string name="onboarding_welcome">欢迎使用 Caelum</string>

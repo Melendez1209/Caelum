@@ -34,6 +34,8 @@ data class Settings(
     val lockTimeoutMinutes: Int = 15,
     val secureFlagEnabled: Boolean = false,
     val shareAuthRequired: Boolean = false,
+    // Whether uncaught crashes may be reported to Firebase Crashlytics
+    val crashReportingEnabled: Boolean = true,
     // Notify when an assistant reply finishes or is interrupted while the student is away from
     // the chat screen
     val chatNotificationEnabled: Boolean = true,

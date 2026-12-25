@@ -100,6 +100,10 @@ class SettingsRepository(private val settingsDao: SettingsDao) {
         settingsDao.updateShareAuth(enabled)
     }
 
+    suspend fun updateCrashReportingEnabled(enabled: Boolean) {
+        settingsDao.updateCrashReportingEnabled(enabled)
+    }
+
     suspend fun updateChatNotificationEnabled(enabled: Boolean) {
         settingsDao.updateChatNotificationEnabled(enabled)
     }

@@ -12,6 +12,7 @@ import com.google.firebase.appcheck.FirebaseAppCheck
 import com.melendez.caelum.util.appCheckProviderFactory
 import com.melendez.caelum.util.biometric.AppLockLifecycleObserver
 import com.melendez.caelum.util.biometric.AppLockState
+import com.melendez.caelum.util.crash.CrashReporter
 import com.melendez.caelum.util.notification.ChatKeepAliveService
 import com.melendez.caelum.util.notification.ChatNotifier
 import com.melendez.caelum.util.notification.PushNotifier
@@ -30,6 +31,10 @@ class App : Application() {
     override fun onCreate() {
 
         super.onCreate()
+
+        // Crash reporting decides first whether it may collect, so a crash during the rest of
+        // startup is attributed to the setting the student actually chose
+        CrashReporter.initialize(this)
 
         initializeAppCheck()
 

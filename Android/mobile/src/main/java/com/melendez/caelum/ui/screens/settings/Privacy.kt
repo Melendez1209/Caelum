@@ -3,6 +3,7 @@ package com.melendez.caelum.ui.screens.settings
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
@@ -70,6 +71,7 @@ fun Privacy_Content(modifier: Modifier, navigator: Navigator) {
     val biometricEnabled = settings?.biometricLockEnabled == true
     val secureFlagEnabled = settings?.secureFlagEnabled == true
     val shareAuthRequired = settings?.shareAuthRequired == true
+    val crashReportingEnabled = settings?.crashReportingEnabled == true
 
     LazyColumn(modifier = modifier) {
         item {
@@ -121,6 +123,14 @@ fun Privacy_Content(modifier: Modifier, navigator: Navigator) {
                 icon = if (settings?.secureFlagEnabled == true) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
                 isChecked = secureFlagEnabled,
             ) { preferenceUtil.setSecureFlagEnabled(!secureFlagEnabled) }
+        }
+        item {
+            PreferenceSwitch(
+                title = stringResource(R.string.privacy_crash_reporting),
+                description = stringResource(R.string.privacy_crash_reporting_desc),
+                icon = Icons.Rounded.BugReport,
+                isChecked = crashReportingEnabled,
+            ) { preferenceUtil.setCrashReportingEnabled(!crashReportingEnabled) }
         }
     }
 }

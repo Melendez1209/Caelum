@@ -189,7 +189,7 @@
 
     <!-- Privacy -->
     <string name="privacy_settings">Privacy</string>
-    <string name="privacy_settings_desc">Biometric lock, screenshot protection and sharing checks</string>
+    <string name="privacy_settings_desc">Biometric lock, screenshot protection, sharing checks and crash reports</string>
     <string name="privacy_biometric">Biometric lock</string>
     <string name="privacy_biometric_desc">Choose which screens require verification</string>
     <string name="privacy_biometric_enable">Enable biometric lock</string>
@@ -217,6 +217,8 @@
     <string name="privacy_verify_subtitle">Confirm it is you to continue</string>
     <string name="privacy_verify_action">Verify</string>
     <string name="privacy_verify_cancel">Cancel</string>
+    <string name="privacy_crash_reporting">Crash reports</string>
+    <string name="privacy_crash_reporting_desc">Send crash reports to help fix bugs. Includes stack traces, device and app version, but no marks, chats or account details.</string>
 
     <!-- Onboarding -->
     <string name="onboarding_welcome">Welcome to Caelum</string>

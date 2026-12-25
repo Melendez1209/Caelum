@@ -31,8 +31,9 @@ import java.io.File
         LlmProvider::class,
         AiSummary::class
     ],
-    // Bumped when the chat session unread flag was added; existing databases are upgraded in place
-    version = 2
+    // Bumped when the chat session unread flag was added, then again for the crash reporting switch;
+    // existing databases are upgraded in place
+    version = 3
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun settingsDao(): SettingsDao
@@ -53,6 +54,13 @@ abstract class AppDatabase : RoomDatabase() {
         private val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE chat_sessions ADD COLUMN hasUnread INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        /** Adds the privacy switch that allows uncaught crashes to be reported. */
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE settings ADD COLUMN crashReportingEnabled INTEGER NOT NULL DEFAULT 1")
             }
         }
 
@@ -96,7 +104,7 @@ abstract class AppDatabase : RoomDatabase() {
                             }
                         }
                     )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build().also {
                         Log.d(TAG, "Database instance built successfully")
                     }

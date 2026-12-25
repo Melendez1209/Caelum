@@ -15,6 +15,8 @@ import com.melendez.caelum.data.entity.Settings
 import com.melendez.caelum.data.repository.SettingsRepository
 import com.melendez.caelum.util.HistoryViewMode
 import com.melendez.caelum.util.biometric.toProtectedScreenString
+import com.melendez.caelum.util.crash.CrashReporter
+import com.melendez.caelum.util.crash.CrashReportingPreferences
 import com.melendez.caelum.util.notification.PushPreferences
 import com.melendez.caelum.util.notification.PushTopics
 import kotlinx.coroutines.flow.Flow
@@ -109,6 +111,7 @@ class PreferenceUtil(application: Application) : AndroidViewModel(application) {
     )
     private var regionLoaded = false
     private var pushStateLoaded = false
+    private var crashStateLoaded = false
 
     init {
         val settingsDao = AppDatabase.getDatabase(application).settingsDao()
@@ -128,6 +131,15 @@ class PreferenceUtil(application: Application) : AndroidViewModel(application) {
                     if (stored.region.isNotEmpty()) {
                         regionState.setTextAndPlaceCursorAtEnd(stored.region)
                     }
+                }
+                if (!crashStateLoaded && stored != null) {
+                    crashStateLoaded = true
+                    // Crashlytics reads the cache before this flow is collected, so keep the two in
+                    // step in case the stored row was written by an older build
+                    CrashReportingPreferences.cacheEnabled(
+                        getApplication(),
+                        stored.crashReportingEnabled
+                    )
                 }
             }
         }
@@ -241,6 +253,13 @@ class PreferenceUtil(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repository.updateShareAuth(enabled)
         }
+    }
+
+    fun setCrashReportingEnabled(enabled: Boolean) {
+        // Crashlytics reads the cache in App.onCreate, before the settings flow has been collected
+        CrashReportingPreferences.cacheEnabled(getApplication(), enabled)
+        CrashReporter.applyPreference(getApplication(), enabled)
+        viewModelScope.launch { repository.updateCrashReportingEnabled(enabled) }
     }
 
     fun setChatNotificationEnabled(enabled: Boolean) {
