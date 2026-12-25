@@ -189,7 +189,9 @@
     <string name="privacy_biometric_enable">啟用生物辨識鎖定</string>
     <string name="privacy_lock_timeout">自動鎖定時間</string>
     <string name="privacy_lock_timeout_desc">應用程式在後台停留超過所選時間後需要重新驗證</string>
-    <string name="privacy_timeout_minutes">%1$d 分鐘</string>
+    <plurals name="privacy_timeout_minutes">
+        <item quantity="other">%1$d 分鐘</item>
+    </plurals>
     <plurals name="privacy_timeout_hours">
         <item quantity="other">%1$d 小時</item>
     </plurals>

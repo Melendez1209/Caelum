@@ -144,7 +144,7 @@ private fun timeoutLabel(minutes: Int): String {
     return if (minutes >= 60) {
         pluralStringResource(R.plurals.privacy_timeout_hours, hours, hours)
     } else {
-        stringResource(R.string.privacy_timeout_minutes, minutes)
+        pluralStringResource(R.plurals.privacy_timeout_minutes, minutes, minutes)
     }
 }
 
