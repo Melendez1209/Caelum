@@ -276,6 +276,9 @@
     <string name="llm_delete_session">刪除對話</string>
     <string name="llm_session_title_hint">對話標題</string>
     <string name="llm_no_sessions">尚無對話</string>
+    <plurals name="llm_unread_sessions">
+        <item quantity="other">%1$d 個未讀對話</item>
+    </plurals>
     <string name="llm_stop">停止生成</string>
     <string name="llm_ask_hint">詢問你的考試成績…</string>
     <string name="llm_thought_process">思考過程</string>

@@ -277,6 +277,10 @@
     <string name="llm_delete_session">Delete chat</string>
     <string name="llm_session_title_hint">Chat title</string>
     <string name="llm_no_sessions">No chats yet</string>
+    <plurals name="llm_unread_sessions">
+        <item quantity="one">%1$d unread chat</item>
+        <item quantity="other">%1$d unread chats</item>
+    </plurals>
     <string name="llm_stop">Stop generating</string>
     <string name="llm_ask_hint">Ask about your exams…</string>
     <string name="llm_thought_process">Thought process</string>

@@ -14,6 +14,10 @@ interface ChatDao {
     @Query("SELECT * FROM chat_sessions ORDER BY updatedAt DESC")
     fun getSessions(): Flow<List<ChatSession>>
 
+    /** How many conversations hold a reply that finished while they were not on screen. */
+    @Query("SELECT COUNT(*) FROM chat_sessions WHERE hasUnread = 1")
+    fun observeUnreadSessionCount(): Flow<Int>
+
     @Query(
         """
         SELECT * FROM chat_sessions
@@ -40,6 +44,12 @@ interface ChatDao {
 
     @Query("UPDATE chat_sessions SET updatedAt = :updatedAt WHERE id = :sessionId")
     suspend fun touchSession(sessionId: Long, updatedAt: Long)
+
+    @Query("UPDATE chat_sessions SET hasUnread = 1 WHERE id = :sessionId")
+    suspend fun markUnread(sessionId: Long)
+
+    @Query("UPDATE chat_sessions SET hasUnread = 0 WHERE id = :sessionId")
+    suspend fun markRead(sessionId: Long)
 
     @Query("DELETE FROM chat_sessions WHERE id = :sessionId")
     suspend fun deleteSession(sessionId: Long)

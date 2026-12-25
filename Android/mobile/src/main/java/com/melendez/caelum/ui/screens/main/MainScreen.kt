@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SmartToy
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonMenu
 import androidx.compose.material3.FloatingActionButtonMenuItem
@@ -70,6 +71,7 @@ import com.melendez.caelum.ui.components.LocalActivity
 import com.melendez.caelum.ui.components.LocalScreenType
 import com.melendez.caelum.ui.components.SecureScreen
 import com.melendez.caelum.ui.components.ShareOptionsSheet
+import com.melendez.caelum.ui.components.UnreadBadge
 import com.melendez.caelum.ui.components.rememberEnabledHaptics
 import com.melendez.caelum.ui.navigation.Navigator
 import com.melendez.caelum.ui.navigation.rememberNavigationState
@@ -84,6 +86,7 @@ import com.melendez.caelum.util.biometric.AppLockPolicy
 import com.melendez.caelum.util.biometric.BiometricAuthenticator
 import com.melendez.caelum.util.biometric.ProtectedScreen
 import com.melendez.caelum.util.biometric.toProtectedScreenSet
+import com.melendez.caelum.util.llm.AssistantGraph
 import com.melendez.caelum.util.print.PrintManager
 import com.melendez.caelum.util.settings.PreferenceUtil
 import com.melendez.caelum.util.settings.subjectKeyToStringResource
@@ -98,6 +101,12 @@ fun MainScreen(navigator: Navigator) {
     val screens = listOf(Screens.Home, Screens.History, Screens.Prophets, Screens.Me)
     val context = LocalContext.current
     val viewModel: ExamViewModel = viewModel()
+
+    // The assistant tab counts the conversations holding a reply that finished while they were not
+    // on screen, so the count follows the table and clears itself once a conversation is read
+    val unreadSessions by remember(context) {
+        AssistantGraph.get(context).chatRepository.unreadSessionCount
+    }.collectAsStateWithLifecycle(initialValue = 0)
 
     // The history list's selection is held here so every layout shares one source of truth for
     // multi-select mode and for the delete confirmation
@@ -278,6 +287,7 @@ fun MainScreen(navigator: Navigator) {
             innerNavigator = innerNavigator,
             screens = screens,
             navigationState = navigationState,
+            unreadSessions = unreadSessions,
             checkedIds = checkedIds,
             onRequestDelete = { showDeleteDialog = true },
             onRequestShare = requestShare,
@@ -300,6 +310,7 @@ fun MainScreen(navigator: Navigator) {
             innerNavigator = innerNavigator,
             screens = screens,
             navigationState = navigationState,
+            unreadSessions = unreadSessions,
             checkedIds = checkedIds,
             onRequestDelete = { showDeleteDialog = true },
             onRequestShare = requestShare,
@@ -322,6 +333,7 @@ fun MainScreen(navigator: Navigator) {
             innerNavigator = innerNavigator,
             screens = screens,
             navigationState = navigationState,
+            unreadSessions = unreadSessions,
             checkedIds = checkedIds,
             onRequestDelete = { showDeleteDialog = true },
             onRequestShare = requestShare,
@@ -347,6 +359,7 @@ fun Main_Compact(
     innerNavigator: Navigator,
     screens: List<Screens>,
     navigationState: com.melendez.caelum.ui.navigation.NavigationState,
+    unreadSessions: Int,
     checkedIds: SnapshotStateList<Long>,
     onRequestDelete: () -> Unit,
     onRequestShare: () -> Unit,
@@ -379,9 +392,10 @@ fun Main_Compact(
                                 }
                             },
                             icon = {
-                                Icon(
-                                    imageVector = if (screen == navigationState.topLevelRoute) screen.iconSelected else screen.iconUnelected,
-                                    contentDescription = stringResource(screen.resourceId)
+                                TabIcon(
+                                    screen = screen,
+                                    selected = screen == navigationState.topLevelRoute,
+                                    unreadSessions = unreadSessions
                                 )
                             },
                             label = {
@@ -564,6 +578,7 @@ fun Main_Medium(
     innerNavigator: Navigator,
     screens: List<Screens>,
     navigationState: com.melendez.caelum.ui.navigation.NavigationState,
+    unreadSessions: Int,
     checkedIds: SnapshotStateList<Long>,
     onRequestDelete: () -> Unit,
     onRequestShare: () -> Unit,
@@ -622,9 +637,10 @@ fun Main_Medium(
                             checkedIds.clear()
                         },
                         icon = {
-                            Icon(
-                                imageVector = if (screen == navigationState.topLevelRoute) screen.iconSelected else screen.iconUnelected,
-                                contentDescription = stringResource(screen.resourceId)
+                            TabIcon(
+                                screen = screen,
+                                selected = screen == navigationState.topLevelRoute,
+                                unreadSessions = unreadSessions
                             )
                         }, label = {
                             Text(text = stringResource(id = screen.resourceId))
@@ -820,6 +836,7 @@ fun Main_Expanded(
     innerNavigator: Navigator,
     screens: List<Screens>,
     navigationState: com.melendez.caelum.ui.navigation.NavigationState,
+    unreadSessions: Int,
     checkedIds: SnapshotStateList<Long>,
     onRequestDelete: () -> Unit,
     onRequestShare: () -> Unit,
@@ -853,9 +870,10 @@ fun Main_Expanded(
                                 }
                             },
                             icon = {
-                                Icon(
-                                    imageVector = if (screen == navigationState.topLevelRoute) screen.iconSelected else screen.iconUnelected,
-                                    contentDescription = stringResource(screen.resourceId)
+                                TabIcon(
+                                    screen = screen,
+                                    selected = screen == navigationState.topLevelRoute,
+                                    unreadSessions = unreadSessions
                                 )
                             }
                         )
@@ -1043,6 +1061,25 @@ fun Main_Expanded(
     }
 }
 
+
+/**
+ * One navigation bar icon, badged with the number of conversations holding an unread reply. Only the
+ * assistant tab carries a badge, so the other tabs keep the plain icon.
+ */
+@Composable
+private fun TabIcon(screen: Screens, selected: Boolean, unreadSessions: Int) {
+    val icon: @Composable () -> Unit = {
+        Icon(
+            imageVector = if (selected) screen.iconSelected else screen.iconUnelected,
+            contentDescription = stringResource(screen.resourceId)
+        )
+    }
+    if (screen == Screens.Prophets) {
+        BadgedBox(badge = { UnreadBadge(unreadSessions) }) { icon() }
+    } else {
+        icon()
+    }
+}
 
 @Preview(device = "id:pixel_10_pro")
 @Composable

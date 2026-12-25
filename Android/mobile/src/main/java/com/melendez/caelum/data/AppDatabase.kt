@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.melendez.caelum.data.dao.AiSummaryDao
 import com.melendez.caelum.data.dao.ChatDao
@@ -30,7 +31,8 @@ import java.io.File
         LlmProvider::class,
         AiSummary::class
     ],
-    version = 1
+    // Bumped when the chat session unread flag was added; existing databases are upgraded in place
+    version = 2
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun settingsDao(): SettingsDao
@@ -46,6 +48,13 @@ abstract class AppDatabase : RoomDatabase() {
     companion object {
         private const val TAG = "AppDatabase"
         private const val DATABASE_NAME = "app_database"
+
+        /** Adds the unread flag that the assistant navigation bar counts. */
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE chat_sessions ADD COLUMN hasUnread INTEGER NOT NULL DEFAULT 0")
+            }
+        }
 
         @Volatile
         private var INSTANCE: AppDatabase? = null
@@ -87,6 +96,7 @@ abstract class AppDatabase : RoomDatabase() {
                             }
                         }
                     )
+                    .addMigrations(MIGRATION_1_2)
                     .build().also {
                         Log.d(TAG, "Database instance built successfully")
                     }

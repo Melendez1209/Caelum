@@ -183,6 +183,9 @@ class ProphetsViewModel(
             showSessions = false,
             message = null
         )
+        // Opening a conversation is what reads it, so a reply that arrived while it was away stops
+        // counting towards the navigation bar badge
+        deps.chatRepository.markSessionRead(sessionId)
         observeMessages(sessionId)
     }
 
@@ -332,7 +335,12 @@ class ProphetsViewModel(
                     maybeGenerateTitle(sessionId)
                 }
 
-                outcome = ReplyOutcome(result.isSuccess, result.content, result.errorKind)
+                outcome = ReplyOutcome(
+                    result.isSuccess,
+                    result.content,
+                    result.errorKind,
+                    hasAnswer = result.content.isNotEmpty() || result.reasoning.isNotEmpty()
+                )
             } catch (_: CancellationException) {
                 val partial = _uiState.value.streamingText.orEmpty()
                 val partialReasoning = _uiState.value.streamingReasoning.orEmpty()
@@ -340,7 +348,12 @@ class ProphetsViewModel(
                 // going away; there is nobody to notify. Set this before the writes below, which
                 // can themselves be interrupted by the cancellation.
                 if (stopRequested) {
-                    outcome = ReplyOutcome(false, partial, LlmErrorKind.CANCELLED)
+                    outcome = ReplyOutcome(
+                        false,
+                        partial,
+                        LlmErrorKind.CANCELLED,
+                        hasAnswer = partial.isNotBlank() || partialReasoning.isNotBlank()
+                    )
                 }
                 if (partial.isNotBlank() || partialReasoning.isNotBlank()) {
                     deps.chatRepository.addMessage(
@@ -367,11 +380,12 @@ class ProphetsViewModel(
                 generateJob = null
                 val finished = outcome
                 if (finished != null) {
-                    // The job may already be cancelled, so the notification must not run in the
-                    // cancelled context. Post it before dropping the foreground state, so the
-                    // process is still alive when the notification is handed to the system.
+                    // The job may already be cancelled, so neither the unread write nor the
+                    // notification may run in the cancelled context. Both run before dropping the
+                    // foreground state, so the process is still alive when the notification is
+                    // handed to the system.
                     withContext(NonCancellable) {
-                        maybeNotifyReplyFinished(sessionId, finished)
+                        handleFinishedReply(sessionId, finished)
                     }
                 }
                 ChatKeepAliveService.stop(getApplication())
@@ -391,17 +405,41 @@ class ProphetsViewModel(
 
     /** Marks the chat screen as resumed or paused, keyed by a per-composition token */
     fun setScreenVisible(token: Any, visible: Boolean) {
-        if (visible) visibleTokens += token else visibleTokens -= token
+        if (visible) {
+            visibleTokens += token
+            // A reply may have landed while the app was in the background, so the conversation the
+            // screen is showing counts as read as soon as it comes back
+            viewModelScope.launch { markCurrentSessionRead() }
+        } else {
+            visibleTokens -= token
+        }
     }
 
     private fun isChatVisible(): Boolean = visibleTokens.isNotEmpty()
 
     /**
-     * Posts a notification when a reply ends while the student is away from the chat. Silently
-     * skipped when the switch is off, when the chat is on screen, or when there is no session.
+     * Whether [sessionId] is the conversation shown by a resumed chat screen. The chat ViewModel is
+     * activity scoped, so the tab and the full screen route always show the same current session.
      */
-    private suspend fun maybeNotifyReplyFinished(sessionId: Long, outcome: ReplyOutcome) {
-        if (isChatVisible()) return
+    private fun isSessionVisible(sessionId: Long): Boolean =
+        isChatVisible() && _uiState.value.currentSessionId == sessionId
+
+    private suspend fun markCurrentSessionRead() {
+        val sessionId = _uiState.value.currentSessionId
+        if (sessionId != 0L) deps.chatRepository.markSessionRead(sessionId)
+    }
+
+    /**
+     * Records an unread reply when its conversation is not on screen, then posts a notification when
+     * the student is away from the chat. Silently skipped when the switch is off, when the chat is on
+     * screen, or when there is no session.
+     */
+    private suspend fun handleFinishedReply(sessionId: Long, outcome: ReplyOutcome) {
+        val visible = isSessionVisible(sessionId)
+        if (!visible && outcome.hasAnswer) {
+            deps.chatRepository.markSessionUnread(sessionId)
+        }
+        if (visible) return
         val settings = deps.settingsRepository.currentSettings() ?: return
         if (!settings.chatNotificationEnabled) return
 
@@ -545,5 +583,7 @@ class ProphetsViewModel(
 private data class ReplyOutcome(
     val success: Boolean,
     val content: String,
-    val errorKind: LlmErrorKind?
+    val errorKind: LlmErrorKind?,
+    /** Whether an assistant message was written to the transcript and is waiting to be read */
+    val hasAnswer: Boolean = false
 )
