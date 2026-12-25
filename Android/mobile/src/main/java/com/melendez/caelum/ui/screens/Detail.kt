@@ -253,9 +253,11 @@ fun Detail(navigator: Navigator, examId: Long = 0L) {
         // when the tab row shrinks, an unknown key simply falls back to the "All" tab instead of
         // pointing at another subject or running past the end of the list
         val scoredKeys = recordedSubjectKeys(examSubjectKeys, scores)
-        val courseTabs = listOf("" to stringResource(R.string.all)) +
-                scoredKeys.map { it to stringResource(subjectKeyToStringResource(it)) } +
-                ("comparison" to stringResource(R.string.comparison))
+        val courseTabs = buildList {
+            addAll(listOf("" to stringResource(R.string.all)))
+            scoredKeys.mapTo(this) { it to stringResource(subjectKeyToStringResource(it)) }
+            add("comparison" to stringResource(R.string.comparison))
+        }
         val pagerState = rememberPagerState(pageCount = { courseTabs.size })
 
         Box(
@@ -363,7 +365,7 @@ fun Detail(navigator: Navigator, examId: Long = 0L) {
             } else {
                 Column(modifier = Modifier.fillMaxSize()) {
                     SecondaryScrollableTabRow(selectedTabIndex = pagerState.currentPage) {
-                        courseTabs.forEachIndexed { index, (_, title) ->
+                        courseTabs.forEachIndexed { index, [_, title] ->
                             Tab(
                                 selected = index == pagerState.currentPage,
                                 onClick = {
@@ -397,7 +399,9 @@ fun Detail(navigator: Navigator, examId: Long = 0L) {
                                         examCount = exams.size,
                                         historicalPercentages = exams
                                             .filter { it.exam.id != examId }
-                                            .map { percentage(it.totalMark, it.totalFullMark) }
+                                            .map { (val totalMark, val totalFullMark) ->
+                                                percentage(totalMark, totalFullMark)
+                                            }
                                     )
                                 }
                                 item(key = "radar_chart") {
@@ -551,7 +555,9 @@ private fun SubjectRow(label: String, score: ExamScore?, stat: SubjectStat?) {
                         },
                     style = MaterialTheme.typography.bodyLarge
                 )
-                val delta = score?.let { averageDelta(it.mark, it.fullMark, stat) }
+                val delta = score?.let { (val mark, val fullMark) ->
+                    averageDelta(mark, fullMark, stat)
+                }
                 if (stat != null && delta != null) {
                     Text(
                         text = stringResource(R.string.history_average) +
