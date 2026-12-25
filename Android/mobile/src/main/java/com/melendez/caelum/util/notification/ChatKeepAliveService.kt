@@ -19,6 +19,11 @@ import com.melendez.caelum.R
  *
  * The generation itself stays in the ViewModel; this service only holds the foreground state and
  * shows a silent, ongoing notification for as long as a reply is in flight.
+ *
+ * The service uses the `shortService` type, which fits a short assistant generation and needs no
+ * dedicated permission beyond `FOREGROUND_SERVICE`. The system caps a short service at three
+ * minutes on Android 14 and later, and the ViewModel stops the service as soon as the reply
+ * finishes, so a generation is expected to end well inside that window.
  */
 class ChatKeepAliveService : Service() {
 
