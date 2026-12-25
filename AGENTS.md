@@ -18,12 +18,12 @@ comments, commit messages, Markdown files and similar content in British English
   `Caelum.Core/Data/DatabaseMigrator.cs` upgrades an existing database in place (tracked by
   `PRAGMA user_version`) and fresh installs are created at the latest schema by `EnsureCreated`. Add
   a migration step there when the model changes; never delete a released database. The Android
-  database is still pre-release and needs no migration.
+  database is still at version 1 and is rebuilt on schema changes until the first release.
 
 ## Repository layout (monorepo, single git repo at root)
 
 - `Android/` - the main workspace: Gradle project with one module, `mobile` (phone app, package
-  `com.melendez.caelum`). Active branch `dev_Android`.
+  `com.melendez.caelum`). Active branch `dev_android`.
 - `HarmonyOS/` - HarmonyOS app (hvigor build); `Web/` - static Vite site. Usually out of scope for
   Android work.
 - `Winui3/` - Windows desktop app (WinUI 3 / Windows App SDK). Active branch `dev_win`.
@@ -40,11 +40,11 @@ comments, commit messages, Markdown files and similar content in British English
   existing versions.
 - UI: Jetpack Compose + Material 3 (Material Expressive). `mobile` navigates with androidx
   Navigation3 (`androidx.navigation3`), not classic navigation-compose.
-- `mobile` uses Room + KSP (`data/` package), Firebase (auth/messaging), AdMob, Coil.
+- `mobile` uses Room + KSP (`data/` package), Firebase (auth/messaging), Coil.
 - `mobile/google-services.json` is gitignored (root `.gitignore`); a clean clone will not build
   `mobile` until that file is restored.
-- Secrets: `mobile/build.gradle.kts` embeds an API key via `buildConfigField` in both build types.
-  Never add new secrets, and never log or echo existing ones.
+- Secrets: the assistant API key is supplied by the user and stored encrypted on device; no secrets
+  are embedded in the build. Never log or echo keys.
 - `local.properties` (SDK path) is gitignored - do not commit or reference it.
 - No CI/lint gate for Android: verify changes with the unit test task and `assembleDebug`.
 - In Compose, use `stringResource()` instead of `context.getString()` for querying string resources;
