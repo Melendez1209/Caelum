@@ -90,6 +90,7 @@ import com.melendez.caelum.util.llm.AssistantGraph
 import com.melendez.caelum.util.print.PrintManager
 import com.melendez.caelum.util.settings.PreferenceUtil
 import com.melendez.caelum.util.settings.subjectKeyToStringResource
+import com.melendez.caelum.util.share.ShareCardColors
 import com.melendez.caelum.util.share.ShareManager
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -101,6 +102,9 @@ fun MainScreen(navigator: Navigator) {
     val screens = listOf(Screens.Home, Screens.History, Screens.Prophets, Screens.Me)
     val context = LocalContext.current
     val viewModel: ExamViewModel = viewModel()
+
+    // The generated cards follow the appearance on screen, so they match the user's theme
+    val shareCardColors = ShareCardColors.from(MaterialTheme.colorScheme)
 
     // The assistant tab counts the conversations holding a reply that finished while they were not
     // on screen, so the count follows the table and clears itself once a conversation is read
@@ -207,7 +211,8 @@ fun MainScreen(navigator: Navigator) {
                 context = context,
                 examWithScoresList = examsToPrint,
                 allExams = exams,
-                subjectNameResolver = { key: String -> shareSubjectNames[key] ?: key }
+                subjectNameResolver = { key: String -> shareSubjectNames[key] ?: key },
+                colors = shareCardColors
             )
         }
     }
@@ -240,7 +245,8 @@ fun MainScreen(navigator: Navigator) {
                             context = context,
                             examWithScores = examsToShare.first(),
                             allExams = exams,
-                            subjectNameResolver = { key -> subjectNames[key] ?: key }
+                            subjectNameResolver = { key -> subjectNames[key] ?: key },
+                            colors = shareCardColors
                         )
                     },
                     onShareAsText = {
@@ -258,7 +264,8 @@ fun MainScreen(navigator: Navigator) {
                     context = context,
                     examWithScoresList = examsToShare,
                     allExams = exams,
-                    subjectNameResolver = { key -> subjectNames[key] ?: key }
+                    subjectNameResolver = { key -> subjectNames[key] ?: key },
+                    colors = shareCardColors
                 )
                 showShareSheet = false
             }

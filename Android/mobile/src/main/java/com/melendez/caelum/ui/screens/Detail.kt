@@ -88,6 +88,7 @@ import com.melendez.caelum.util.recordedSubjectKeys
 import com.melendez.caelum.util.settings.PreferenceUtil
 import com.melendez.caelum.util.settings.examSubjectKeys
 import com.melendez.caelum.util.settings.subjectKeyToStringResource
+import com.melendez.caelum.util.share.ShareCardColors
 import com.melendez.caelum.util.share.ShareManager
 import com.melendez.caelum.util.totalFullMark
 import com.melendez.caelum.util.totalMark
@@ -141,6 +142,9 @@ fun Detail(navigator: Navigator, examId: Long = 0L) {
     val settings by preferenceUtil.settings.collectAsStateWithLifecycle(initialValue = null)
 
     val activity = LocalActivity.current
+
+    // The card is painted with the appearance on screen, so it matches the user's theme
+    val shareCardColors = ShareCardColors.from(MaterialTheme.colorScheme)
 
     val verifyTitle = stringResource(R.string.privacy_verify_title)
     val verifySubtitle = stringResource(R.string.privacy_verify_subtitle)
@@ -211,7 +215,8 @@ fun Detail(navigator: Navigator, examId: Long = 0L) {
                     context = context,
                     examWithScores = examData,
                     allExams = exams,
-                    subjectNameResolver = { key -> subjectNames[key] ?: key }
+                    subjectNameResolver = { key -> subjectNames[key] ?: key },
+                    colors = shareCardColors
                 )
             },
             onShareAsText = {

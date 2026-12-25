@@ -15,24 +15,30 @@ object ShareManager {
 
     /**
      * Shares [examWithScores] as a formatted image card via the system share sheet.
+     *
+     * @param colors the palette of the appearance currently on screen
      */
     fun shareAsImage(
         context: Context,
         examWithScores: ExamWithScores,
         allExams: List<ExamWithTotal>,
-        subjectNameResolver: (String) -> String
+        subjectNameResolver: (String) -> String,
+        colors: ShareCardColors
     ) {
-        shareAsImages(context, listOf(examWithScores), allExams, subjectNameResolver)
+        shareAsImages(context, listOf(examWithScores), allExams, subjectNameResolver, colors)
     }
 
     /**
      * Shares multiple exam results as formatted image cards via the system share sheet.
+     *
+     * @param colors the palette of the appearance currently on screen
      */
     fun shareAsImages(
         context: Context,
         examWithScoresList: List<ExamWithScores>,
         allExams: List<ExamWithTotal>,
-        subjectNameResolver: (String) -> String
+        subjectNameResolver: (String) -> String,
+        colors: ShareCardColors
     ) {
         if (examWithScoresList.isEmpty()) return
 
@@ -41,7 +47,12 @@ object ShareManager {
 
         val uris = examWithScoresList.mapNotNull { examWithScores ->
             ShareCardGenerator.generateShareCard(
-                context, examWithScores, allExams, subjectNameResolver
+                context,
+                examWithScores,
+                allExams,
+                subjectNameResolver,
+                ShareLabels.from(context),
+                colors
             )
         }
 
@@ -84,7 +95,11 @@ object ShareManager {
         subjectNameResolver: (String) -> String
     ) {
         val text = ShareTextGenerator.buildText(
-            examWithScores, allExams, subjectStats, subjectNameResolver
+            examWithScores,
+            allExams,
+            subjectStats,
+            subjectNameResolver,
+            ShareLabels.from(context)
         )
 
         val shareIntent = Intent(Intent.ACTION_SEND).apply {

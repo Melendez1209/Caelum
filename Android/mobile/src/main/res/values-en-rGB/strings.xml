@@ -90,6 +90,14 @@
     <string name="share_image_saving">Generating image…</string>
     <string name="share_image_failed">Failed to generate image</string>
     <string name="share_via">Share via</string>
+    <string name="share_label_score_share">Score Share</string>
+    <string name="share_label_exam">Exam</string>
+    <string name="share_label_date">Date</string>
+    <string name="share_label_total">Total</string>
+    <string name="share_label_rank">Rank</string>
+    <string name="share_label_vs_history">vs History</string>
+    <string name="share_label_subjects">Subjects</string>
+    <string name="share_label_shared_from">Shared from %1$s</string>
 
     <!-- Account and sign-in -->
     <string name="sign_to">Sign in to your Caelum Account</string>

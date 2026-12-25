@@ -1,7 +1,6 @@
 package com.melendez.caelum.util.print
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
@@ -12,10 +11,11 @@ import android.print.PageRange
 import android.print.PrintAttributes
 import android.print.PrintDocumentAdapter
 import android.print.PrintDocumentInfo
-import android.print.PrintManager
 import com.melendez.caelum.data.entity.ExamWithScores
 import com.melendez.caelum.data.entity.ExamWithTotal
+import com.melendez.caelum.util.share.ShareCardColors
 import com.melendez.caelum.util.share.ShareCardGenerator
+import com.melendez.caelum.util.share.ShareLabels
 import java.io.FileOutputStream
 
 /**
@@ -24,31 +24,40 @@ import java.io.FileOutputStream
 object PrintManager {
 
     /**
-     * Generates share cards for [examWithScoresList] and starts the system print dialog.
+     * Generates share cards for [examWithScoresList] and starts the system print dialogue.
+     *
+     * @param colors the palette of the appearance currently on screen
      */
     fun printExams(
         context: Context,
         examWithScoresList: List<ExamWithScores>,
         allExams: List<ExamWithTotal>,
-        subjectNameResolver: (String) -> String
+        subjectNameResolver: (String) -> String,
+        colors: ShareCardColors
     ) {
         if (examWithScoresList.isEmpty()) return
 
         val uris = examWithScoresList.mapNotNull { examWithScores ->
             ShareCardGenerator.generateShareCard(
-                context, examWithScores, allExams, subjectNameResolver
+                context,
+                examWithScores,
+                allExams,
+                subjectNameResolver,
+                ShareLabels.from(context),
+                colors
             )
         }
 
         if (uris.isEmpty()) return
 
-        val printManager = context.getSystemService(Context.PRINT_SERVICE) as android.print.PrintManager
+        val printManager =
+            context.getSystemService(Context.PRINT_SERVICE) as android.print.PrintManager
         val printAdapter = ExamPrintDocumentAdapter(context, uris)
         printManager.print("Exam Results", printAdapter, PrintAttributes.Builder().build())
     }
 
     /**
-     * Renders multiple share card images into a multi-page PDF document.
+     * Renders multiple share card images into a multipage PDF document.
      */
     private class ExamPrintDocumentAdapter(
         private val context: Context,
@@ -91,7 +100,9 @@ object PrintManager {
                     }
 
                     if (bitmap != null) {
-                        val pageInfo = PdfDocument.PageInfo.Builder(bitmap.width, bitmap.height, index + 1).create()
+                        val pageInfo =
+                            PdfDocument.PageInfo.Builder(bitmap.width, bitmap.height, index + 1)
+                                .create()
                         val page = document.startPage(pageInfo)
                         page.canvas.drawBitmap(bitmap, 0f, 0f, null)
                         document.finishPage(page)

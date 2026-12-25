@@ -4,17 +4,18 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.net.Uri
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.FileProvider
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
-import androidx.core.graphics.toColorInt
 import com.melendez.caelum.R
 import com.melendez.caelum.data.entity.ExamWithScores
 import com.melendez.caelum.data.entity.ExamWithTotal
@@ -36,6 +37,9 @@ import java.io.FileOutputStream
  * - Rank and historical comparison
  * - Per-subject breakdown with progress bars
  * - Footer with app attribution
+ *
+ * Every colour comes from [ShareCardColors], which is resolved from the appearance the app is
+ * currently showing, so the card matches the user's seed colour, contrast level and dark theme.
  */
 object ShareCardGenerator {
 
@@ -44,16 +48,14 @@ object ShareCardGenerator {
     private const val PADDING = 64f
     private const val CARD_RADIUS = 32f
 
-    // Brand colours matching the app's green seed
-    private val BRAND_GREEN = "#A3D48D".toColorInt()
-    private val BRAND_GREEN_DARK = "#7BB861".toColorInt()
-    private val SURFACE_LIGHT = "#FAFAFA".toColorInt()
-    private val SURFACE_CARD = "#FFFFFF".toColorInt()
-    private val TEXT_PRIMARY = "#1A1A1A".toColorInt()
-    private val TEXT_SECONDARY = "#666666".toColorInt()
-    private val TEXT_ON_BRAND = "#1A3A0A".toColorInt()
-    private val DIVIDER_COLOR = "#E0E0E0".toColorInt()
-    private val PROGRESS_BG = "#E8E8E8".toColorInt()
+    /** How far the header gradient travels from the primary colour towards the text on it */
+    private const val HEADER_GRADIENT = 0.22f
+
+    /** A soft black shadow, readable on both a light and a dark card */
+    private const val SHADOW = 0x1A000000
+
+    /** A QR code needs a light plate to stay scannable, whatever the theme */
+    private const val QR_PLATE = 0xFFFFFFFF.toInt()
 
     /**
      * Generates a share card bitmap for [examWithScores] and saves it to the app's cache directory.
@@ -63,12 +65,22 @@ object ShareCardGenerator {
         context: Context,
         examWithScores: ExamWithScores,
         allExams: List<ExamWithTotal>,
-        subjectNameResolver: (String) -> String
+        subjectNameResolver: (String) -> String,
+        labels: ShareLabels,
+        colors: ShareCardColors
     ): Uri? {
         val bitmap = createBitmap(WIDTH, HEIGHT)
         val canvas = Canvas(bitmap)
 
-        drawCard(context, canvas, examWithScores, allExams, subjectNameResolver)
+        drawCard(
+            context,
+            canvas,
+            examWithScores,
+            allExams,
+            subjectNameResolver,
+            labels,
+            colors
+        )
 
         // Save to cache
         val cacheDir = File(context.cacheDir, "share_images")
@@ -93,26 +105,29 @@ object ShareCardGenerator {
         canvas: Canvas,
         examWithScores: ExamWithScores,
         allExams: List<ExamWithTotal>,
-        subjectNameResolver: (String) -> String
+        subjectNameResolver: (String) -> String,
+        labels: ShareLabels,
+        colors: ShareCardColors
     ) {
-        val exam = examWithScores.exam
+        (val id, val name, val startDate, val endDate) = examWithScores.exam
         val scores = examWithScores.scores
         val totalMark = totalMark(scores)
         val totalFullMark = totalFullMark(scores)
         val pct = percentage(totalMark, totalFullMark)
-        val rank = rankOf(exam.id, allExams)
+        val rank = rankOf(id, allExams)
         val examCount = allExams.size
-        val dateRange = formatDateRange(exam.startDate, exam.endDate)
+        val dateRange = formatDateRange(startDate, endDate)
 
         // Background
-        canvas.drawColor(SURFACE_LIGHT)
+        canvas.drawColor(colors.background)
 
-        // Header gradient
+        // Header gradient, running from the primary colour into a deeper shade of it
         val headerHeight = 280f
         val headerPaint = Paint().apply {
             shader = LinearGradient(
                 0f, 0f, WIDTH.toFloat(), headerHeight,
-                BRAND_GREEN, BRAND_GREEN_DARK,
+                colors.primary,
+                lerp(Color(colors.primary), Color(colors.onPrimary), HEADER_GRADIENT).toArgb(),
                 Shader.TileMode.CLAMP
             )
         }
@@ -123,17 +138,17 @@ object ShareCardGenerator {
 
         // Header content
         val headerTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = TEXT_ON_BRAND
+            color = colors.onPrimary
             typeface = Typeface.DEFAULT_BOLD
         }
 
         // App name
         headerTextPaint.textSize = 42f
-        canvas.drawText("Caelum", PADDING, 90f, headerTextPaint)
+        canvas.drawText(labels.appName, PADDING, 90f, headerTextPaint)
 
         // Exam name
         headerTextPaint.textSize = 52f
-        canvas.drawText(exam.name, PADDING, 160f, headerTextPaint)
+        canvas.drawText(name, PADDING, 160f, headerTextPaint)
 
         // Date
         headerTextPaint.textSize = 36f
@@ -146,21 +161,21 @@ object ShareCardGenerator {
         // Total score card
         val scoreCardHeight = 200f
         val scoreCardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = SURFACE_CARD
-            setShadowLayer(12f, 0f, 4f, "#1A000000".toColorInt())
+            color = colors.card
+            setShadowLayer(12f, 0f, 4f, SHADOW)
         }
         val scoreRect = RectF(PADDING, y, WIDTH - PADDING, y + scoreCardHeight)
         canvas.drawRoundRect(scoreRect, 24f, 24f, scoreCardPaint)
 
         // Total score text
         val scoreLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = TEXT_SECONDARY
+            color = colors.onSurfaceVariant
             textSize = 32f
         }
-        canvas.drawText("Total Score", PADDING + 40f, y + 60f, scoreLabelPaint)
+        canvas.drawText(labels.total, PADDING + 40f, y + 60f, scoreLabelPaint)
 
         val scoreValuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = TEXT_PRIMARY
+            color = colors.onSurface
             textSize = 72f
             typeface = Typeface.DEFAULT_BOLD
         }
@@ -169,7 +184,7 @@ object ShareCardGenerator {
 
         // Percentage badge
         val pctPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = BRAND_GREEN_DARK
+            color = colors.primary
             textSize = 48f
             typeface = Typeface.DEFAULT_BOLD
             textAlign = Paint.Align.RIGHT
@@ -184,35 +199,38 @@ object ShareCardGenerator {
         canvas.drawRoundRect(infoRect, 24f, 24f, scoreCardPaint)
 
         val infoLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = TEXT_SECONDARY
+            color = colors.onSurfaceVariant
             textSize = 28f
         }
         val infoValuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = TEXT_PRIMARY
+            color = colors.onSurface
             textSize = 40f
             typeface = Typeface.DEFAULT_BOLD
         }
 
         // Rank
-        canvas.drawText("Rank", PADDING + 40f, y + 50f, infoLabelPaint)
+        canvas.drawText(labels.rank, PADDING + 40f, y + 50f, infoLabelPaint)
         canvas.drawText("$rank / $examCount", PADDING + 40f, y + 100f, infoValuePaint)
 
         // Historical comparison
         val historicalAvg = allExams
-            .filter { it.exam.id != exam.id }
-            .map { percentage(it.totalMark, it.totalFullMark) }
+            .filter { it.exam.id != id }
+            .map { (val totalMark1 = totalMark, val totalFullMark1 = totalFullMark) ->
+                percentage(
+                    mark = totalMark1,
+                    fullMark = totalFullMark1
+                )
+            }
             .takeIf { it.isNotEmpty() }
             ?.average()
             ?.toFloat()
 
         val centerX = WIDTH / 2f
-        canvas.drawText("vs History", centerX + 40f, y + 50f, infoLabelPaint)
+        canvas.drawText(labels.vsHistory, centerX + 40f, y + 50f, infoLabelPaint)
         if (historicalAvg != null) {
             val delta = pct - historicalAvg
             val sign = if (delta >= 0) "+" else ""
-            val deltaColor =
-                if (delta >= 0) "#4CAF50".toColorInt() else "#F44336".toColorInt()
-            infoValuePaint.color = deltaColor
+            infoValuePaint.color = if (delta >= 0) colors.positive else colors.negative
             canvas.drawText(
                 "${"%.1f".format(historicalAvg)}% ($sign${"%.1f".format(delta)})",
                 centerX + 40f,
@@ -220,7 +238,7 @@ object ShareCardGenerator {
                 infoValuePaint
             )
         } else {
-            infoValuePaint.color = TEXT_SECONDARY
+            infoValuePaint.color = colors.onSurfaceVariant
             canvas.drawText("—", centerX + 40f, y + 100f, infoValuePaint)
         }
 
@@ -228,33 +246,33 @@ object ShareCardGenerator {
 
         // Section title
         val sectionTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = TEXT_PRIMARY
+            color = colors.onSurface
             textSize = 36f
             typeface = Typeface.DEFAULT_BOLD
         }
-        canvas.drawText("Subjects", PADDING, y + 10f, sectionTitlePaint)
+        canvas.drawText(labels.subjects, PADDING, y + 10f, sectionTitlePaint)
         y += 50f
 
         // Subject rows
         val rowHeight = 80f
         val subjectNamePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = TEXT_PRIMARY
+            color = colors.onSurface
             textSize = 32f
         }
         val subjectScorePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = TEXT_SECONDARY
+            color = colors.onSurfaceVariant
             textSize = 30f
         }
         val progressBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = PROGRESS_BG
+            color = colors.progressTrack
             style = Paint.Style.FILL
         }
         val progressFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = BRAND_GREEN_DARK
+            color = colors.primary
             style = Paint.Style.FILL
         }
 
-        for ((_, _, subjectKey, mark, fullMark) in scores) {
+        for ((id, examId, subjectKey, mark, fullMark) in scores) {
             val subjectName = subjectNameResolver(subjectKey)
             val subjectPct = percentage(mark, fullMark)
 
@@ -292,10 +310,10 @@ object ShareCardGenerator {
         // Load QR code from drawable
         val qrCodeBitmap = BitmapFactory.decodeResource(context.resources, R.drawable.qrcode)
         if (qrCodeBitmap != null) {
-            // Draw white background for QR code
+            // Draw a light background for the QR code, so it stays scannable on a dark card too
             val qrBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE
-                setShadowLayer(8f, 0f, 2f, "#1A000000".toColorInt())
+                color = QR_PLATE
+                setShadowLayer(8f, 0f, 2f, SHADOW)
             }
             val qrBgRect = RectF(
                 qrCodeMargin - 8f, qrCodeY - 8f,
@@ -309,7 +327,7 @@ object ShareCardGenerator {
 
             // QR code label
             val qrLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = TEXT_SECONDARY
+                color = colors.onSurfaceVariant
                 textSize = 24f
             }
             canvas.drawText(
@@ -329,17 +347,17 @@ object ShareCardGenerator {
         // Footer
         val footerY = HEIGHT - 80f
         val dividerPaint = Paint().apply {
-            color = DIVIDER_COLOR
+            color = colors.outlineVariant
             strokeWidth = 2f
         }
         canvas.drawLine(PADDING, footerY - 20f, WIDTH - PADDING, footerY - 20f, dividerPaint)
 
         val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = TEXT_SECONDARY
+            color = colors.onSurfaceVariant
             textSize = 28f
             textAlign = Paint.Align.CENTER
         }
-        canvas.drawText("Shared from Caelum", WIDTH / 2f, footerY + 30f, footerPaint)
+        canvas.drawText(labels.sharedFrom, WIDTH / 2f, footerY + 30f, footerPaint)
     }
 
     private fun formatScoreNum(value: Float): String =

@@ -90,6 +90,14 @@
     <string name="share_image_saving">正在生成图片…</string>
     <string name="share_image_failed">图片生成失败</string>
     <string name="share_via">通过以下方式分享</string>
+    <string name="share_label_score_share">成绩分享</string>
+    <string name="share_label_exam">考试</string>
+    <string name="share_label_date">日期</string>
+    <string name="share_label_total">总分</string>
+    <string name="share_label_rank">排名</string>
+    <string name="share_label_vs_history">对比历史</string>
+    <string name="share_label_subjects">科目</string>
+    <string name="share_label_shared_from">来自 %1$s 分享</string>
 
     <!-- Account and sign-in -->
     <string name="sign_to">登录您的 澄迹 账号</string>
