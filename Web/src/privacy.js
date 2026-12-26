@@ -1,4 +1,3 @@
-window.marked = undefined;
 (function () {
   const MD_BASE = 'assets/docs/privacy/privacy.';
   const FALLBACK_LANG = 'en';
