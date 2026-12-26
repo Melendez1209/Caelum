@@ -2,6 +2,7 @@ using System.Globalization;
 using Caelum.Core.Data;
 using Caelum.Core.Domain;
 using Caelum.Core.Localization;
+using Caelum.Core.Services;
 using Caelum.Pages;
 using Caelum.Services;
 using Microsoft.UI.Windowing;
@@ -30,6 +31,18 @@ public sealed partial class MainWindow
 
     /// <summary>Set while the selection is changed from code, to keep the handler from re-entering.</summary>
     private bool _suppressSelection;
+
+    /// <summary>
+    ///     How long the shell waits after a keystroke before asking the database, so a fast typist
+    ///     does not queue one query per character.
+    /// </summary>
+    private const int SearchDebounceMilliseconds = 120;
+
+    /// <summary>How many rows the suggestion list shows at most.</summary>
+    private const int SuggestionLimit = 8;
+
+    /// <summary>Cancels the message lookup in flight when a newer keystroke supersedes it.</summary>
+    private CancellationTokenSource? _searchCancellation;
 
     /// <summary>Creates the window, wires the shell up and opens the landing page.</summary>
     public MainWindow()
@@ -306,38 +319,107 @@ public sealed partial class MainWindow
     }
 
     /// <summary>
-    ///     Stores the exam search query typed into the title bar and refreshes the suggestion
-    ///     list. The history page listens for the change, so the box can live in the shell and
-    ///     still drive the list.
+    ///     Stores the search query typed into the title bar and refreshes the suggestion list. The
+    ///     history page listens for the change, so the box can live in the shell and still drive the
+    ///     list.
     /// </summary>
-    private void OnTitleSearchChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
+    private async void OnTitleSearchChanged(
+        AutoSuggestBox sender,
+        AutoSuggestBoxTextChangedEventArgs args)
     {
+        // The box is also written from code when a row is opened; only a keystroke asks for a lookup
         if (args.Reason != AutoSuggestionBoxTextChangeReason.UserInput) return;
 
         AppServices.Search.SetQuery(sender.Text);
-        UpdateSearchSuggestions(sender);
+
+        await UpdateSearchSuggestionsAsync(sender).ConfigureAwait(true);
     }
 
     /// <summary>
-    ///     Fills the suggestion list with the exams and assistant sessions whose title matches the
-    ///     typed text, the ones starting with it first. A blank query offers nothing, so the list
-    ///     stays shut until the student types.
+    ///     Fills the suggestion list. The exams and session titles come from memory and appear at
+    ///     once; the messages are then searched in the database and appended, so the list grows as
+    ///     the student types rather than waiting for the slower half. A blank query offers nothing,
+    ///     so the list stays shut until the student types.
     /// </summary>
-    private void UpdateSearchSuggestions(AutoSuggestBox sender)
+    /// <remarks>
+    ///     A newer keystroke cancels the lookup in flight, and its own check discards the result, so
+    ///     a slow query can never overwrite the list a later one has already filled.
+    /// </remarks>
+    private async Task UpdateSearchSuggestionsAsync(AutoSuggestBox sender)
     {
-        var query = sender.Text.Trim();
+        // Cancel the lookup in flight. Its own finally block disposes the source it owns, so the
+        // cancellation never lands on a source a running query still registers with.
+        _searchCancellation?.Cancel();
 
-        if (string.IsNullOrWhiteSpace(query))
+        using var cancellation = new CancellationTokenSource();
+
+        _searchCancellation = cancellation;
+
+        try
         {
-            sender.ItemsSource = null;
-            return;
-        }
+            var query = sender.Text.Trim();
 
+            if (query.Length == 0)
+            {
+                sender.ItemsSource = null;
+
+                return;
+            }
+
+            var entries = CollectTitleEntries(query);
+
+            ShowSuggestions(sender, entries, query);
+
+            await Task.Delay(SearchDebounceMilliseconds, cancellation.Token).ConfigureAwait(true);
+
+            var hits = await AppServices.Chats.SearchMessagesAsync(query, cancellation.Token)
+                .ConfigureAwait(true);
+
+            if (cancellation.IsCancellationRequested) return;
+
+            // The box may have moved on while the query ran
+            if (!string.Equals(sender.Text.Trim(), query, StringComparison.Ordinal)) return;
+
+            // A session whose title matched already has a row; its message only adds a second one
+            var titled = entries
+                .Where(entry => entry.IsSession)
+                .Select(entry => entry.Id)
+                .ToHashSet();
+
+            entries.AddRange(
+                hits.Where(hit => !titled.Contains(hit.Session.Id))
+                    .Select(hit => new SearchEntry(
+                        SessionTitle(hit.Session),
+                        QuoteMessage(hit.Message.Content, query),
+                        hit.Session.Id,
+                        IsSession: true,
+                        MessageId: hit.Message.Id)));
+
+            ShowSuggestions(sender, entries, query);
+        }
+        catch (OperationCanceledException)
+        {
+            // A newer keystroke took over; its own lookup is filling the list
+        }
+        finally
+        {
+            if (ReferenceEquals(_searchCancellation, cancellation)) _searchCancellation = null;
+        }
+    }
+
+    /// <summary>
+    ///     The exams and assistant sessions whose title holds the query, straight from memory. The
+    ///     message search is left to the caller because it has to cross into the database.
+    /// </summary>
+    private List<SearchEntry> CollectTitleEntries(string query)
+    {
         var entries = new List<SearchEntry>();
 
         entries.AddRange(
             AppServices.Exams.Exams
-                .Where(exam => exam.Exam.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase))
+                .Where(exam => exam.Exam.Name.Contains(
+                    query,
+                    StringComparison.CurrentCultureIgnoreCase))
                 .Select(exam => new SearchEntry(
                     exam.Exam.Name,
                     ExamDates.FormatDateRange(exam.Exam.StartDate, exam.Exam.EndDate),
@@ -346,19 +428,35 @@ public sealed partial class MainWindow
 
         entries.AddRange(
             AppServices.Chats.Sessions
-                .Where(session => SessionTitle(session).Contains(query, StringComparison.CurrentCultureIgnoreCase))
+                .Where(session => SessionTitle(session)
+                    .Contains(query, StringComparison.CurrentCultureIgnoreCase))
                 .Select(session => new SearchEntry(
                     SessionTitle(session),
                     $"{_strings.Get("search_session")} · {FormatSessionTime(session.UpdatedAt)}",
                     session.Id,
                     IsSession: true)));
 
+        return entries;
+    }
+
+    /// <summary>Publishes the rows the student sees, the ones starting with the query first.</summary>
+    private static void ShowSuggestions(
+        AutoSuggestBox sender,
+        IEnumerable<SearchEntry> entries,
+        string query)
+    {
         sender.ItemsSource = entries
-            .OrderByDescending(entry => entry.Title.StartsWith(query, StringComparison.CurrentCultureIgnoreCase))
+            .OrderByDescending(entry => entry.Title.StartsWith(
+                query,
+                StringComparison.CurrentCultureIgnoreCase))
             .ThenBy(entry => entry.Title, StringComparer.CurrentCultureIgnoreCase)
-            .Take(8)
+            .Take(SuggestionLimit)
             .ToList();
     }
+
+    /// <summary>The session caption followed by a quote of the message that matched.</summary>
+    private string QuoteMessage(string content, string query) =>
+        $"{_strings.Get("search_session")} · \"{ChatSearchSnippets.Create(content, query)}\"";
 
     private void OnSearchSuggestionChosen(AutoSuggestBox sender, AutoSuggestBoxSuggestionChosenEventArgs args)
     {
@@ -387,21 +485,27 @@ public sealed partial class MainWindow
 
         if (entry.IsSession)
         {
-            OpenSession(entry.Id);
+            OpenSession(entry.Id, entry.MessageId);
             return;
         }
 
         MainFrame.Navigate(typeof(DetailPage), entry.Id);
     }
 
-    private async void OpenSession(long sessionId)
+    /// <summary>
+    ///     Opens a session, scrolling to one of its messages when the row came from a message hit.
+    ///     A title hit leaves the message at zero, so the transcript opens at its newest turn.
+    /// </summary>
+    private async void OpenSession(long sessionId, long messageId)
     {
         await AppServices.Chats.SwitchAsync(sessionId).ConfigureAwait(true);
 
         if (MainFrame.Content is ProphetsPage page)
-            await page.ReloadAsync().ConfigureAwait(true);
+            await page.ReloadAsync(messageId).ConfigureAwait(true);
         else
-            MainFrame.Navigate(typeof(ProphetsPage));
+            MainFrame.Navigate(
+                typeof(ProphetsPage),
+                new ChatMessageTarget(messageId));
     }
 
     private string SessionTitle(ChatSession session) =>

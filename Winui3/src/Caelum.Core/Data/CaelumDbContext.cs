@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace Caelum.Core.Data;
@@ -7,8 +8,18 @@ namespace Caelum.Core.Data;
 ///     three tables, a cascading foreign key from scores to exams, and a unique index so a subject can
 ///     only be scored once per exam.
 /// </summary>
-public sealed class CaelumDbContext(DbContextOptions<CaelumDbContext> options) : DbContext(options)
+public sealed class CaelumDbContext : DbContext
 {
+    /// <summary>Opens the context and gives SQLite a Unicode-aware <c>lower()</c>.</summary>
+    public CaelumDbContext(DbContextOptions<CaelumDbContext> options) : base(options)
+    {
+        // SQLite folds ASCII only, so a message holding e.g. "Übung" would be unsearchable: the
+        // query folds the needle in .NET while the column is folded in the database. Replacing
+        // lower() with the runtime's own folding puts both sides on the same rules.
+        if (Database.GetDbConnection() is not SqliteConnection connection) return;
+
+        connection.CreateFunction("lower", FoldCase);
+    }
 
     /// <summary>
     ///     Serialises the operations that share this context. Every repository sits on the same
@@ -30,6 +41,12 @@ public sealed class CaelumDbContext(DbContextOptions<CaelumDbContext> options) :
 
     /// <summary>Every assistant message, belonging to a session.</summary>
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
+
+    /// <summary>Folds a value the way the runtime does, so the query matches the in-memory search.</summary>
+    private static object? FoldCase(object?[] arguments)
+    {
+        return arguments[0] is string text ? (object?)text.ToLowerInvariant() : null;
+    }
 
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)

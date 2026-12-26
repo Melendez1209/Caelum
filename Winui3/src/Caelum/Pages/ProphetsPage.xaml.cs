@@ -75,11 +75,20 @@ public sealed partial class ProphetsPage
     {
         base.OnNavigatedTo(e);
 
-        // Opening the assistant from an exam detail page starts a session linked to that exam
-        if (e.Parameter is long examId && examId > 0)
+        if (e.Parameter is ChatMessageTarget target)
+        {
+            // The shell has already switched the session; the page only opens and scrolls
+            await ReloadAsync(target.MessageId).ConfigureAwait(true);
+        }
+        else if (e.Parameter is long examId && examId > 0)
+        {
+            // Opening the assistant from an exam detail page starts a session linked to that exam
             await OpenExamSessionAsync(examId).ConfigureAwait(true);
+        }
         else
+        {
             await ReloadAsync().ConfigureAwait(true);
+        }
 
         // The settings page may have changed the provider while this page was away
         ApplyConfigurationState();
@@ -136,15 +145,16 @@ public sealed partial class ProphetsPage
     }
 
     /// <summary>
-    ///     Reloads the current session's saved turns. The navigation shell calls this after it has
-    ///     switched or deleted a session, so the page never has to listen for chat changes itself.
+    ///     Reloads the current session's saved turns, opening on one message when the caller arrived
+    ///     from a search hit. The navigation shell calls this after it has switched or deleted a
+    ///     session, so the page never has to listen for chat changes itself.
     /// </summary>
-    public async Task ReloadAsync()
+    public async Task ReloadAsync(long scrollToMessageId = 0)
     {
         try
         {
             await AppServices.Chats.LoadAsync().ConfigureAwait(true);
-            await LoadMessagesAsync().ConfigureAwait(true);
+            await LoadMessagesAsync(scrollToMessageId).ConfigureAwait(true);
         }
         catch (Exception)
         {
@@ -197,8 +207,11 @@ public sealed partial class ProphetsPage
         Frame?.Navigate(typeof(SettingsPage));
     }
 
-    /// <summary>Replaces the message list with the current session's saved turns.</summary>
-    private async Task LoadMessagesAsync()
+    /// <summary>
+    ///     Replaces the message list with the current session's saved turns, scrolling to one
+    ///     message when the caller named it and to the newest turn otherwise.
+    /// </summary>
+    private async Task LoadMessagesAsync(long scrollToMessageId = 0)
     {
         _messages.Clear();
 
@@ -212,11 +225,21 @@ public sealed partial class ProphetsPage
         {
             _messages.Add(new ChatBubble(
                 message.Content,
-                string.Equals(message.Role, "user", StringComparison.Ordinal)));
+                string.Equals(message.Role, "user", StringComparison.Ordinal),
+                message.Id));
         }
 
-        if (_messages.Count > 0)
-            DispatcherQueue.TryEnqueue(() => MessagesList.ScrollIntoView(_messages[^1]));
+        if (_messages.Count == 0) return;
+
+        // A search hit opens on the message the student asked for; anything else lands on the
+        // newest turn. A message that has gone missing since the search falls back to the newest.
+        var target = scrollToMessageId > 0
+            ? _messages.FirstOrDefault(message => message.MessageId == scrollToMessageId)
+            : _messages[^1];
+
+        target ??= _messages[^1];
+
+        DispatcherQueue.TryEnqueue(() => MessagesList.ScrollIntoView(target));
     }
 
     /// <summary>
@@ -488,8 +511,15 @@ public sealed partial class ProphetsPage
     }
 
     /// <summary>One turn of the conversation. Streaming replies raise change notifications.</summary>
-    private sealed class ChatBubble(string text, bool isUser, bool isPending = false) : INotifyPropertyChanged
+    private sealed class ChatBubble(
+        string text,
+        bool isUser,
+        long messageId = 0,
+        bool isPending = false) : INotifyPropertyChanged
     {
+        /// <summary>The stored turn, or zero for a reply that is still streaming.</summary>
+        public long MessageId { get; } = messageId;
+
         public string Text { get; set; } = text;
         public bool IsUser { get; } = isUser;
         public bool IsPending { get; set; } = isPending;

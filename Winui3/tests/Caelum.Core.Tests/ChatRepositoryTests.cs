@@ -166,4 +166,117 @@ public sealed class ChatRepositoryTests : IAsyncLifetime
 
         Assert.Equal(3, raised);
     }
+
+    [Fact]
+    public async Task MessagesAreFoundByContentIgnoringCase()
+    {
+        var sessionId = await _repository.InsertSessionAsync(
+            new ChatSession { Title = "Maths", CreatedAt = 0, UpdatedAt = 0 });
+
+        await _repository.InsertMessageAsync(
+            new ChatMessage
+            {
+                SessionId = sessionId,
+                Role = "user",
+                Content = "How do I integrate x squared?",
+                CreatedAt = 0
+            });
+
+        var matches = await _repository.FindMessagesAsync("INTEGRATE");
+
+        var match = Assert.Single(matches);
+        Assert.Equal(sessionId, match.SessionId);
+    }
+
+    [Fact]
+    public async Task FindingMessagesIgnoresTheSessionTitle()
+    {
+        // The title search covers titles, so a title hit must not turn up as a message hit
+        var sessionId = await _repository.InsertSessionAsync(
+            new ChatSession { Title = "Photosynthesis", CreatedAt = 0, UpdatedAt = 0 });
+
+        await _repository.InsertMessageAsync(
+            new ChatMessage { SessionId = sessionId, Role = "user", Content = "Hello", CreatedAt = 0 });
+
+        Assert.Empty(await _repository.FindMessagesAsync("Photosynthesis"));
+    }
+
+    [Fact]
+    public async Task MatchingMessagesComeBackNewestFirst()
+    {
+        var sessionId = await _repository.InsertSessionAsync(
+            new ChatSession { Title = "Maths", CreatedAt = 0, UpdatedAt = 0 });
+
+        await _repository.InsertMessageAsync(
+            new ChatMessage
+            {
+                SessionId = sessionId,
+                Role = "user",
+                Content = "the derivative of x is 1",
+                CreatedAt = 1_000
+            });
+        await _repository.InsertMessageAsync(
+            new ChatMessage
+            {
+                SessionId = sessionId,
+                Role = "assistant",
+                Content = "the derivative of x squared is 2x",
+                CreatedAt = 2_000
+            });
+
+        var matches = await _repository.FindMessagesAsync("derivative");
+
+        Assert.Equal(2, matches.Count);
+        Assert.Contains("2x", matches[0].Content);
+        Assert.Contains("is 1", matches[1].Content);
+    }
+
+    [Fact]
+    public async Task APercentSignInTheQueryIsMatchedLiterally()
+    {
+        // The query reaches SQLite as a plain substring, so its wildcards must not act as one
+        var sessionId = await _repository.InsertSessionAsync(
+            new ChatSession { Title = "Score", CreatedAt = 0, UpdatedAt = 0 });
+
+        await _repository.InsertMessageAsync(
+            new ChatMessage
+            {
+                SessionId = sessionId,
+                Role = "user",
+                Content = "I scored 100% on the paper",
+                CreatedAt = 0
+            });
+
+        var matches = await _repository.FindMessagesAsync("%");
+
+        Assert.Single(matches);
+    }
+
+    [Fact]
+    public async Task AnEmptyQueryIsRefused()
+    {
+        // An empty needle would match every message, which is never what the caller wants
+        await Assert.ThrowsAsync<ArgumentException>(() => _repository.FindMessagesAsync(" "));
+    }
+
+    [Fact]
+    public async Task MessagesAreFoundWhateverTheCaseOfANonAsciiLetter()
+    {
+        // SQLite's own lower() folds ASCII only, so the context replaces it with the runtime one
+        var sessionId = await _repository.InsertSessionAsync(
+            new ChatSession { Title = "Deutsch", CreatedAt = 0, UpdatedAt = 0 });
+
+        await _repository.InsertMessageAsync(
+            new ChatMessage
+            {
+                SessionId = sessionId,
+                Role = "user",
+                Content = "Übung macht den Meister",
+                CreatedAt = 0
+            });
+
+        Assert.Single(await _repository.FindMessagesAsync("Übung"));
+        Assert.Single(await _repository.FindMessagesAsync("übung"));
+        Assert.Single(await _repository.FindMessagesAsync("ÜBUNG"));
+    }
 }

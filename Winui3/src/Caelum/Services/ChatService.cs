@@ -170,6 +170,33 @@ public sealed class ChatService
         return Repository.GetMessagesAsync(sessionId, cancellationToken);
     }
 
+    /// <summary>
+    ///     The sessions holding a message that contains the query, each with the newest message of
+    ///     it that matched. A session the pane has not loaded is skipped, so a row never points at a
+    ///     conversation the student cannot open.
+    /// </summary>
+    public async Task<IReadOnlyList<ChatMessageHit>> SearchMessagesAsync(
+        string query,
+        CancellationToken cancellationToken = default)
+    {
+        var matches = await Repository.FindMessagesAsync(query, cancellationToken).ConfigureAwait(true);
+
+        var sessions = Sessions.ToDictionary(session => session.Id);
+
+        var hits = new List<ChatMessageHit>();
+
+        // The repository returns the newest match first, so the head of each group is the message
+        // the suggestion row should quote
+        foreach (var group in matches.GroupBy(message => message.SessionId))
+        {
+            if (!sessions.TryGetValue(group.Key, out var session)) continue;
+
+            hits.Add(new ChatMessageHit(session, group.First()));
+        }
+
+        return hits;
+    }
+
     /// <summary>Appends a message to a session and moves its activity time forward.</summary>
     public async Task AddMessageAsync(
         long sessionId,

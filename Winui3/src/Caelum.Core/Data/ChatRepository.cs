@@ -26,6 +26,14 @@ public interface IChatRepository
     /// <summary>Every message of a session, oldest first.</summary>
     Task<IReadOnlyList<ChatMessage>> GetMessagesAsync(long sessionId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    ///     Every message whose text holds the query, newest first, capped so a query matching a large
+    ///     part of the transcript cannot pull the whole table into memory.
+    /// </summary>
+    Task<IReadOnlyList<ChatMessage>> FindMessagesAsync(
+        string query,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Appends a message to a session.</summary>
     Task InsertMessageAsync(ChatMessage message, CancellationToken cancellationToken = default);
 
@@ -40,6 +48,9 @@ public interface IChatRepository
 /// <inheritdoc />
 public sealed class ChatRepository(CaelumDbContext context) : IChatRepository
 {
+    /// <summary>How many matching messages a search reads at most.</summary>
+    private const int MessageSearchLimit = 200;
+
     /// <inheritdoc />
     public event EventHandler? Changed;
 
@@ -141,9 +152,28 @@ public sealed class ChatRepository(CaelumDbContext context) : IChatRepository
     }
 
     /// <inheritdoc />
-    public async Task InsertMessageAsync(
-        ChatMessage message,
+    public async Task<IReadOnlyList<ChatMessage>> FindMessagesAsync(
+        string query,
         CancellationToken cancellationToken = default)
+    {
+        // An empty needle would match every message, which is never what the caller wants
+        ArgumentException.ThrowIfNullOrWhiteSpace(query);
+
+        // The context replaces SQLite's ASCII-only lower() with the runtime one, so folding the
+        // needle here and the column there puts both sides on the same rules
+        var needle = query.ToLowerInvariant();
+
+        return await context.Gate.RunAsync(
+                () => context.ChatMessages
+                    .AsNoTracking()
+                    .Where(message => message.Content.ToLower().Contains(needle))
+                    .OrderByDescending(message => message.Id)
+                    .Take(MessageSearchLimit)
+                    .ToListAsync(cancellationToken),
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
     /// <inheritdoc />
     public Task InsertMessageAsync(ChatMessage message, CancellationToken cancellationToken = default)
     {
