@@ -34,8 +34,8 @@ official design language.
 
 | Platform | Directory | Tech stack | Status |
 | --- | --- | --- | --- |
-| Windows | `Winui3/` | WinUI 3, Windows App SDK, EF Core, SkiaSharp | In development |
-| Android | `Android/` | Kotlin, Jetpack Compose, Material 3, Room | In development |
+| Windows | `Winui3/` | WinUI 3, Windows App SDK, EF Core, SkiaSharp | Released |
+| Android | `Android/` | Kotlin, Jetpack Compose, Material 3, Room | Released |
 | HarmonyOS | `HarmonyOS/` | ArkTS, DevEco Studio | In development |
 | Web | `Web/` | Static HTML/CSS/JS, Vite | Live |
 
