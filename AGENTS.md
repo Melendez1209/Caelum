@@ -17,9 +17,8 @@ comments, commit messages, Markdown files and similar content in British English
 - The Windows app has already shipped, so its SQLite schema is versioned.
   `Caelum.Core/Data/DatabaseMigrator.cs` upgrades an existing database in place (tracked by
   `PRAGMA user_version`) and fresh installs are created at the latest schema by `EnsureCreated`. Add
-  a migration step there when the model changes; never delete a released database. The Android
-  database is versioned by the `MIGRATION_*` steps in `AppDatabase.kt`; add one when the model
-  changes.
+  a migration step there when the model changes; never delete a released database. The Android app
+  has shipped, so add a migration and bump the version before any schema change.
 
 ## Repository layout (monorepo, single git repo at root)
 
