@@ -37,13 +37,14 @@ object PrintManager {
     ) {
         if (examWithScoresList.isEmpty()) return
 
+        val labels = ShareLabels.from(context)
         val uris = examWithScoresList.mapNotNull { examWithScores ->
             ShareCardGenerator.generateShareCard(
                 context,
                 examWithScores,
                 allExams,
                 subjectNameResolver,
-                ShareLabels.from(context),
+                labels,
                 colors
             )
         }

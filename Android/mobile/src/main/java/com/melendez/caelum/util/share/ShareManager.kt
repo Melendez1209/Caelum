@@ -45,13 +45,14 @@ object ShareManager {
         Toast.makeText(context, context.getString(R.string.share_image_saving), Toast.LENGTH_SHORT)
             .show()
 
+        val labels = ShareLabels.from(context)
         val uris = examWithScoresList.mapNotNull { examWithScores ->
             ShareCardGenerator.generateShareCard(
                 context,
                 examWithScores,
                 allExams,
                 subjectNameResolver,
-                ShareLabels.from(context),
+                labels,
                 colors
             )
         }
