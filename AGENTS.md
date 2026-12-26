@@ -83,9 +83,9 @@ comments, commit messages, Markdown files and similar content in British English
   registered; until then the account card shows a "Coming soon" caption instead of a sign in button.
 - Localisation is maintained by hand in `Caelum.Core/Localization`. The old generator
   (`tools\New-LocalizationResources.ps1` and `tools\winui-strings.xml`) was removed, so the `.resx`
-  files must be kept in step with the Android `res/values*` manually. Note that Android's
-  `values-zh` holds **Traditional** and `values-zh-rCN` holds **Simplified**, which is the opposite
-  of what the folder names suggest.
+  files must be kept in step with the Android `res/values*` manually. The Android resources use
+  BCP 47 folders: `values-b+zh+Hans` holds **Simplified** and `values-b+zh+Hant` holds
+  **Traditional**.
 - Navigation uses a single `MainFrame` driven by `NavigationView` and the WinUI `TitleBar`. The
   title bar's back button is updated from code (`ApplyBackButton`) on every navigation, because
   `Frame.CanGoBack` raises no change notification.
