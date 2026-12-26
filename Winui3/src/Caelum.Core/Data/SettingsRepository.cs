@@ -21,6 +21,10 @@ public interface ISettingsRepository
     Task SaveAsync(Settings settings, CancellationToken cancellationToken = default);
 }
 
+/// <summary>
+///     The settings row. Every operation runs through the context's gate, because the repositories
+///     share one <see cref="CaelumDbContext" />.
+/// </summary>
 /// <inheritdoc />
 public sealed class SettingsRepository(CaelumDbContext context) : ISettingsRepository
 {
@@ -33,63 +37,82 @@ public sealed class SettingsRepository(CaelumDbContext context) : ISettingsRepos
     /// <inheritdoc />
     public async Task<Settings> InitialiseAsync(CancellationToken cancellationToken = default)
     {
-        var stored = await GetAsync(cancellationToken).ConfigureAwait(false);
+        return await context.Gate.RunAsync(
+            async () =>
+            {
+                var stored = await ReadAsync(cancellationToken).ConfigureAwait(false);
 
-        if (stored is not null) return stored;
+                if (stored is not null) return stored;
 
-        var defaults = new Settings { Id = SingletonId };
+                var defaults = new Settings { Id = SingletonId };
 
-        context.Settings.Add(defaults);
-        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                context.Settings.Add(defaults);
+                await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-        RaiseChanged();
-        return defaults;
+                RaiseChanged();
+
+                return defaults;
+            },
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
     public Task<Settings?> GetAsync(CancellationToken cancellationToken = default)
     {
-        return context.Settings
-            .AsNoTracking()
-            .FirstOrDefaultAsync(settings => settings.Id == SingletonId, cancellationToken);
+        return context.Gate.RunAsync(
+            () => ReadAsync(cancellationToken),
+            cancellationToken);
     }
 
     /// <inheritdoc />
-    public async Task SaveAsync(Settings settings, CancellationToken cancellationToken = default)
+    public Task SaveAsync(Settings settings, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(settings);
 
-        var stored = await context.Settings
-            .FirstOrDefaultAsync(candidate => candidate.Id == settings.Id, cancellationToken)
-            .ConfigureAwait(false);
+        return context.Gate.RunAsync(
+            async () =>
+            {
+                var stored = await context.Settings
+                    .FirstOrDefaultAsync(candidate => candidate.Id == settings.Id, cancellationToken)
+                    .ConfigureAwait(false);
 
-        if (stored is null)
-        {
-            settings.Id = SingletonId;
-            context.Settings.Add(settings);
-        }
-        else
-        {
-            stored.AppThemeValue = settings.AppThemeValue;
-            stored.IsHighContrastMode = settings.IsHighContrastMode;
-            stored.SelectedLanguage = settings.SelectedLanguage;
-            stored.IsFirstLogin = settings.IsFirstLogin;
-            stored.Identity = settings.Identity;
-            stored.Grade = settings.Grade;
-            stored.Region = settings.Region;
-            stored.SelectedSubjects = settings.SelectedSubjects;
-            stored.TrendMetric = settings.TrendMetric;
-            stored.SubjectMetric = settings.SubjectMetric;
-            stored.HistoryViewMode = settings.HistoryViewMode;
-            stored.LlmProviderValue = settings.LlmProviderValue;
-            stored.LlmBaseUrl = settings.LlmBaseUrl;
-            stored.LlmModel = settings.LlmModel;
-            stored.CurrentChatSessionId = settings.CurrentChatSessionId;
-        }
+                if (stored is null)
+                {
+                    settings.Id = SingletonId;
+                    context.Settings.Add(settings);
+                }
+                else
+                {
+                    stored.AppThemeValue = settings.AppThemeValue;
+                    stored.IsHighContrastMode = settings.IsHighContrastMode;
+                    stored.SelectedLanguage = settings.SelectedLanguage;
+                    stored.IsFirstLogin = settings.IsFirstLogin;
+                    stored.Identity = settings.Identity;
+                    stored.Grade = settings.Grade;
+                    stored.Region = settings.Region;
+                    stored.SelectedSubjects = settings.SelectedSubjects;
+                    stored.TrendMetric = settings.TrendMetric;
+                    stored.SubjectMetric = settings.SubjectMetric;
+                    stored.HistoryViewMode = settings.HistoryViewMode;
+                    stored.LlmProviderValue = settings.LlmProviderValue;
+                    stored.LlmBaseUrl = settings.LlmBaseUrl;
+                    stored.LlmModel = settings.LlmModel;
+                    stored.CurrentChatSessionId = settings.CurrentChatSessionId;
+                }
 
-        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-        RaiseChanged();
+                RaiseChanged();
+            },
+            cancellationToken);
+    }
+
+    /// <summary>The stored row, for a caller already holding the gate.</summary>
+    private Task<Settings?> ReadAsync(CancellationToken cancellationToken)
+    {
+        return context.Settings
+            .AsNoTracking()
+            .FirstOrDefaultAsync(settings => settings.Id == SingletonId, cancellationToken);
     }
 
     private void RaiseChanged()

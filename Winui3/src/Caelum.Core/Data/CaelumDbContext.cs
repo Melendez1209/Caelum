@@ -9,6 +9,13 @@ namespace Caelum.Core.Data;
 /// </summary>
 public sealed class CaelumDbContext(DbContextOptions<CaelumDbContext> options) : DbContext(options)
 {
+
+    /// <summary>
+    ///     Serialises the operations that share this context. Every repository sits on the same
+    ///     instance, so each one runs its work through here.
+    /// </summary>
+    public ContextGate Gate { get; } = new();
+
     /// <summary>Every recorded exam.</summary>
     public DbSet<Exam> Exams => Set<Exam>();
 

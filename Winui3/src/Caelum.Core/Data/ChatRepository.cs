@@ -33,6 +33,10 @@ public interface IChatRepository
     Task TouchSessionAsync(long sessionId, long updatedAt, CancellationToken cancellationToken = default);
 }
 
+/// <summary>
+///     The assistant's conversations and messages. Every operation runs through the context's gate,
+///     because the repositories share one <see cref="CaelumDbContext" />.
+/// </summary>
 /// <inheritdoc />
 public sealed class ChatRepository(CaelumDbContext context) : IChatRepository
 {
@@ -43,20 +47,24 @@ public sealed class ChatRepository(CaelumDbContext context) : IChatRepository
     public async Task<IReadOnlyList<ChatSession>> GetSessionsAsync(
         CancellationToken cancellationToken = default)
     {
-        return await context.ChatSessions
-            .AsNoTracking()
-            .OrderByDescending(session => session.UpdatedAt)
-            .ThenByDescending(session => session.Id)
-            .ToListAsync(cancellationToken)
+        return await context.Gate.RunAsync(
+                () => context.ChatSessions
+                    .AsNoTracking()
+                    .OrderByDescending(session => session.UpdatedAt)
+                    .ThenByDescending(session => session.Id)
+                    .ToListAsync(cancellationToken),
+                cancellationToken)
             .ConfigureAwait(false);
     }
 
     /// <inheritdoc />
     public Task<ChatSession?> GetSessionAsync(long sessionId, CancellationToken cancellationToken = default)
     {
-        return context.ChatSessions
-            .AsNoTracking()
-            .FirstOrDefaultAsync(session => session.Id == sessionId, cancellationToken);
+        return context.Gate.RunAsync(
+            () => context.ChatSessions
+                .AsNoTracking()
+                .FirstOrDefaultAsync(session => session.Id == sessionId, cancellationToken),
+            cancellationToken);
     }
 
     /// <inheritdoc />
@@ -66,40 +74,55 @@ public sealed class ChatRepository(CaelumDbContext context) : IChatRepository
     {
         ArgumentNullException.ThrowIfNull(session);
 
-        context.ChatSessions.Add(session);
-        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return await context.Gate.RunAsync(
+            async () =>
+            {
+                context.ChatSessions.Add(session);
+                await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-        RaiseChanged();
+                RaiseChanged();
 
-        return session.Id;
+                return session.Id;
+            },
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
-    public async Task RenameSessionAsync(
+    public Task RenameSessionAsync(
         long sessionId,
         string title,
         CancellationToken cancellationToken = default)
     {
-        await context.ChatSessions
-            .Where(session => session.Id == sessionId)
-            .ExecuteUpdateAsync(
-                setters => setters.SetProperty(session => session.Title, title),
-                cancellationToken)
-            .ConfigureAwait(false);
+        return context.Gate.RunAsync(
+            async () =>
+            {
+                await context.ChatSessions
+                    .Where(session => session.Id == sessionId)
+                    .ExecuteUpdateAsync(
+                        setters => setters.SetProperty(session => session.Title, title),
+                        cancellationToken)
+                    .ConfigureAwait(false);
 
-        RaiseChanged();
+                RaiseChanged();
+            },
+            cancellationToken);
     }
 
     /// <inheritdoc />
-    public async Task DeleteSessionAsync(long sessionId, CancellationToken cancellationToken = default)
+    public Task DeleteSessionAsync(long sessionId, CancellationToken cancellationToken = default)
     {
-        // The cascade configured on the relationship removes the messages with the session
-        await context.ChatSessions
-            .Where(session => session.Id == sessionId)
-            .ExecuteDeleteAsync(cancellationToken)
-            .ConfigureAwait(false);
+        return context.Gate.RunAsync(
+            async () =>
+            {
+                // The cascade configured on the relationship removes the messages with the session
+                await context.ChatSessions
+                    .Where(session => session.Id == sessionId)
+                    .ExecuteDeleteAsync(cancellationToken)
+                    .ConfigureAwait(false);
 
-        RaiseChanged();
+                RaiseChanged();
+            },
+            cancellationToken);
     }
 
     /// <inheritdoc />
@@ -107,11 +130,13 @@ public sealed class ChatRepository(CaelumDbContext context) : IChatRepository
         long sessionId,
         CancellationToken cancellationToken = default)
     {
-        return await context.ChatMessages
-            .AsNoTracking()
-            .Where(message => message.SessionId == sessionId)
-            .OrderBy(message => message.Id)
-            .ToListAsync(cancellationToken)
+        return await context.Gate.RunAsync(
+                () => context.ChatMessages
+                    .AsNoTracking()
+                    .Where(message => message.SessionId == sessionId)
+                    .OrderBy(message => message.Id)
+                    .ToListAsync(cancellationToken),
+                cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -119,29 +144,41 @@ public sealed class ChatRepository(CaelumDbContext context) : IChatRepository
     public async Task InsertMessageAsync(
         ChatMessage message,
         CancellationToken cancellationToken = default)
+    /// <inheritdoc />
+    public Task InsertMessageAsync(ChatMessage message, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(message);
 
-        context.ChatMessages.Add(message);
-        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return context.Gate.RunAsync(
+            async () =>
+            {
+                context.ChatMessages.Add(message);
+                await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-        RaiseChanged();
+                RaiseChanged();
+            },
+            cancellationToken);
     }
 
     /// <inheritdoc />
-    public async Task TouchSessionAsync(
+    public Task TouchSessionAsync(
         long sessionId,
         long updatedAt,
         CancellationToken cancellationToken = default)
     {
-        await context.ChatSessions
-            .Where(session => session.Id == sessionId)
-            .ExecuteUpdateAsync(
-                setters => setters.SetProperty(session => session.UpdatedAt, updatedAt),
-                cancellationToken)
-            .ConfigureAwait(false);
+        return context.Gate.RunAsync(
+            async () =>
+            {
+                await context.ChatSessions
+                    .Where(session => session.Id == sessionId)
+                    .ExecuteUpdateAsync(
+                        setters => setters.SetProperty(session => session.UpdatedAt, updatedAt),
+                        cancellationToken)
+                    .ConfigureAwait(false);
 
-        RaiseChanged();
+                RaiseChanged();
+            },
+            cancellationToken);
     }
 
     private void RaiseChanged()

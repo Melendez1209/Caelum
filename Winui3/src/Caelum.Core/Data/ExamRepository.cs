@@ -59,6 +59,10 @@ public interface IExamRepository
     Task SetFavoriteAsync(long examId, bool isFavorite, CancellationToken cancellationToken = default);
 }
 
+/// <summary>
+///     Exam storage. Every operation runs through the context's gate, because the repositories share
+///     one <see cref="CaelumDbContext" />.
+/// </summary>
 /// <inheritdoc />
 public sealed class ExamRepository(CaelumDbContext context) : IExamRepository
 {
@@ -66,28 +70,36 @@ public sealed class ExamRepository(CaelumDbContext context) : IExamRepository
     public event EventHandler? Changed;
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ExamWithTotal>> GetExamsWithTotalAsync(
+    public Task<IReadOnlyList<ExamWithTotal>> GetExamsWithTotalAsync(
         CancellationToken cancellationToken = default)
     {
-        return await ProjectTotals(context.Exams.AsNoTracking(), cancellationToken).ConfigureAwait(false);
+        return context.Gate.RunAsync(
+            () => ProjectTotals(context.Exams.AsNoTracking(), cancellationToken),
+            cancellationToken);
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ExamWithTotal>> SearchExamsAsync(
+    public Task<IReadOnlyList<ExamWithTotal>> SearchExamsAsync(
         string? query,
         CancellationToken cancellationToken = default)
     {
-        var filtered = string.IsNullOrWhiteSpace(query)
-            ? context.Exams.AsNoTracking()
-            : context.Exams.AsNoTracking().Where(exam => EF.Functions.Like(exam.Name, $"%{query}%"));
-
-        return await ProjectTotals(filtered, cancellationToken).ConfigureAwait(false);
+        return context.Gate.RunAsync(
+            () => ProjectTotals(
+                string.IsNullOrWhiteSpace(query)
+                    ? context.Exams.AsNoTracking()
+                    : context.Exams.AsNoTracking().Where(exam => EF.Functions.Like(exam.Name, $"%{query}%")),
+                cancellationToken),
+            cancellationToken);
     }
 
     /// <inheritdoc />
     public Task<Exam?> GetExamAsync(long examId, CancellationToken cancellationToken = default)
     {
-        return context.Exams.AsNoTracking().FirstOrDefaultAsync(exam => exam.Id == examId, cancellationToken);
+        return context.Gate.RunAsync(
+            () => context.Exams
+                .AsNoTracking()
+                .FirstOrDefaultAsync(exam => exam.Id == examId, cancellationToken),
+            cancellationToken);
     }
 
     /// <inheritdoc />
@@ -95,10 +107,12 @@ public sealed class ExamRepository(CaelumDbContext context) : IExamRepository
         long examId,
         CancellationToken cancellationToken = default)
     {
-        var exam = await context.Exams
-            .AsNoTracking()
-            .Include(candidate => candidate.Scores)
-            .FirstOrDefaultAsync(candidate => candidate.Id == examId, cancellationToken)
+        var exam = await context.Gate.RunAsync(
+                () => context.Exams
+                    .AsNoTracking()
+                    .Include(candidate => candidate.Scores)
+                    .FirstOrDefaultAsync(candidate => candidate.Id == examId, cancellationToken),
+                cancellationToken)
             .ConfigureAwait(false);
 
         if (exam is null) return null;
@@ -111,33 +125,71 @@ public sealed class ExamRepository(CaelumDbContext context) : IExamRepository
         long excludeExamId,
         CancellationToken cancellationToken = default)
     {
-        return await context.ExamScores
-            .AsNoTracking()
-            .Where(score => score.ExamId != excludeExamId)
-            .GroupBy(score => score.SubjectKey)
-            .Select(group => new SubjectStat
+        return await context.Gate.RunAsync(
+                () => context.ExamScores
+                    .AsNoTracking()
+                    .Where(score => score.ExamId != excludeExamId)
+                    .GroupBy(score => score.SubjectKey)
+                    .Select(group => new SubjectStat
+                    {
+                        SubjectKey = group.Key,
+                        AvgMark = (float)(group.Average(score => (double?)score.Mark) ?? 0d),
+                        AvgFullMark = (float)(group.Average(score => (double?)score.FullMark) ?? 0d),
+                        ExamCount = group.Count()
+                    })
+                    .ToListAsync(cancellationToken),
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<Exam>> GetFavoriteExamsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        return await context.Gate.RunAsync(
+                () => context.Exams
+                    .AsNoTracking()
+                    .Where(exam => exam.IsFavorite)
+                    .ToListAsync(cancellationToken),
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public Task<long> InsertExamAsync(
+        Exam exam,
+        IReadOnlyCollection<ExamScore> scores,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(exam);
+        ArgumentNullException.ThrowIfNull(scores);
+
+        return context.Gate.RunAsync(
+            async () =>
             {
-                SubjectKey = group.Key,
-                AvgMark = (float)(group.Average(score => (double?)score.Mark) ?? 0d),
-                AvgFullMark = (float)(group.Average(score => (double?)score.FullMark) ?? 0d),
-                ExamCount = group.Count()
-            })
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
+                await using var transaction = await context.Database
+                    .BeginTransactionAsync(cancellationToken)
+                    .ConfigureAwait(false);
+
+                context.Exams.Add(exam);
+                await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+                var examId = exam.Id;
+
+                if (scores.Count > 0) context.ExamScores.AddRange(AttachToExam(scores, examId));
+
+                await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+
+                RaiseChanged();
+
+                return examId;
+            },
+            cancellationToken);
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<Exam>> GetFavoriteExamsAsync(CancellationToken cancellationToken = default)
-    {
-        return await context.Exams
-            .AsNoTracking()
-            .Where(exam => exam.IsFavorite)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
-    }
-
-    /// <inheritdoc />
-    public async Task<long> InsertExamAsync(
+    public Task UpdateExamAsync(
         Exam exam,
         IReadOnlyCollection<ExamScore> scores,
         CancellationToken cancellationToken = default)
@@ -145,104 +197,97 @@ public sealed class ExamRepository(CaelumDbContext context) : IExamRepository
         ArgumentNullException.ThrowIfNull(exam);
         ArgumentNullException.ThrowIfNull(scores);
 
-        await using var transaction = await context.Database
-            .BeginTransactionAsync(cancellationToken)
-            .ConfigureAwait(false);
+        return context.Gate.RunAsync(
+            async () =>
+            {
+                await using var transaction = await context.Database
+                    .BeginTransactionAsync(cancellationToken)
+                    .ConfigureAwait(false);
 
-        context.Exams.Add(exam);
-        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                var stored = await context.Exams.FirstOrDefaultAsync(
+                                     candidate => candidate.Id == exam.Id,
+                                     cancellationToken)
+                                 .ConfigureAwait(false)
+                             ?? throw new InvalidOperationException($"No exam exists with id {exam.Id}.");
 
-        var examId = exam.Id;
+                stored.Name = exam.Name;
+                stored.StartDate = exam.StartDate;
+                stored.EndDate = exam.EndDate;
+                stored.IsFavorite = exam.IsFavorite;
 
-        if (scores.Count > 0) context.ExamScores.AddRange(AttachToExam(scores, examId));
+                await context.ExamScores
+                    .Where(score => score.ExamId == exam.Id)
+                    .ExecuteDeleteAsync(cancellationToken)
+                    .ConfigureAwait(false);
 
-        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+                if (scores.Count > 0) context.ExamScores.AddRange(AttachToExam(scores, exam.Id));
 
-        RaiseChanged();
-        return examId;
+                await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+
+                RaiseChanged();
+            },
+            cancellationToken);
     }
 
     /// <inheritdoc />
-    public async Task UpdateExamAsync(
-        Exam exam,
-        IReadOnlyCollection<ExamScore> scores,
-        CancellationToken cancellationToken = default)
+    public Task DeleteExamAsync(long examId, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(exam);
-        ArgumentNullException.ThrowIfNull(scores);
+        return context.Gate.RunAsync(
+            async () =>
+            {
+                // The cascade configured on the relationship removes the scores with the exam
+                await context.Exams
+                    .Where(exam => exam.Id == examId)
+                    .ExecuteDeleteAsync(cancellationToken)
+                    .ConfigureAwait(false);
 
-        await using var transaction = await context.Database
-            .BeginTransactionAsync(cancellationToken)
-            .ConfigureAwait(false);
-
-        var stored = await context.Exams.FirstOrDefaultAsync(
-                             candidate => candidate.Id == exam.Id,
-                             cancellationToken)
-                         .ConfigureAwait(false)
-                     ?? throw new InvalidOperationException($"No exam exists with id {exam.Id}.");
-
-        stored.Name = exam.Name;
-        stored.StartDate = exam.StartDate;
-        stored.EndDate = exam.EndDate;
-        stored.IsFavorite = exam.IsFavorite;
-
-        await context.ExamScores
-            .Where(score => score.ExamId == exam.Id)
-            .ExecuteDeleteAsync(cancellationToken)
-            .ConfigureAwait(false);
-
-        if (scores.Count > 0) context.ExamScores.AddRange(AttachToExam(scores, exam.Id));
-
-        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-
-        RaiseChanged();
+                RaiseChanged();
+            },
+            cancellationToken);
     }
 
     /// <inheritdoc />
-    public async Task DeleteExamAsync(long examId, CancellationToken cancellationToken = default)
-    {
-        // The cascade configured on the relationship removes the scores with the exam
-        await context.Exams
-            .Where(exam => exam.Id == examId)
-            .ExecuteDeleteAsync(cancellationToken)
-            .ConfigureAwait(false);
-
-        RaiseChanged();
-    }
-
-    /// <inheritdoc />
-    public async Task DeleteExamsAsync(
+    public Task DeleteExamsAsync(
         IReadOnlyCollection<long> examIds,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(examIds);
 
-        if (examIds.Count == 0) return;
+        if (examIds.Count == 0) return Task.CompletedTask;
 
-        await context.Exams
-            .Where(exam => examIds.Contains(exam.Id))
-            .ExecuteDeleteAsync(cancellationToken)
-            .ConfigureAwait(false);
+        return context.Gate.RunAsync(
+            async () =>
+            {
+                await context.Exams
+                    .Where(exam => examIds.Contains(exam.Id))
+                    .ExecuteDeleteAsync(cancellationToken)
+                    .ConfigureAwait(false);
 
-        RaiseChanged();
+                RaiseChanged();
+            },
+            cancellationToken);
     }
 
     /// <inheritdoc />
-    public async Task SetFavoriteAsync(
+    public Task SetFavoriteAsync(
         long examId,
         bool isFavorite,
         CancellationToken cancellationToken = default)
     {
-        await context.Exams
-            .Where(exam => exam.Id == examId)
-            .ExecuteUpdateAsync(
-                setters => setters.SetProperty(exam => exam.IsFavorite, isFavorite),
-                cancellationToken)
-            .ConfigureAwait(false);
+        return context.Gate.RunAsync(
+            async () =>
+            {
+                await context.Exams
+                    .Where(exam => exam.Id == examId)
+                    .ExecuteUpdateAsync(
+                        setters => setters.SetProperty(exam => exam.IsFavorite, isFavorite),
+                        cancellationToken)
+                    .ConfigureAwait(false);
 
-        RaiseChanged();
+                RaiseChanged();
+            },
+            cancellationToken);
     }
 
     /// <summary>
