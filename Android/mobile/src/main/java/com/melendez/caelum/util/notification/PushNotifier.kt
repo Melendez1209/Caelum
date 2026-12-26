@@ -51,9 +51,17 @@ object PushNotifier {
         val strings = AndroidLlmStrings(context)
         val intent = Intent(context, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            if (message.kind == PushKind.EXAM && message.examId != null) {
-                putExtra(EXTRA_OPEN_EXAM, true)
-                putExtra(EXTRA_EXAM_ID, message.examId)
+            when {
+                // A session deep link takes precedence, so one push cannot open two screens
+                message.sessionId != null -> {
+                    putExtra(ChatNotifier.EXTRA_OPEN_CHAT, true)
+                    putExtra(ChatNotifier.EXTRA_SESSION_ID, message.sessionId)
+                }
+
+                message.kind == PushKind.EXAM && message.examId != null -> {
+                    putExtra(EXTRA_OPEN_EXAM, true)
+                    putExtra(EXTRA_EXAM_ID, message.examId)
+                }
             }
         }
         val id = notificationId(message)

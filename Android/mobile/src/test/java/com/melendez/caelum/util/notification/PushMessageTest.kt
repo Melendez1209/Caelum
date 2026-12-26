@@ -122,6 +122,21 @@ class PushMessageTest {
     }
 
     @Test
+    fun `data payload carries the session deep link`() {
+        val message = parsePushMessage(
+            data = mapOf(
+                PushKeys.TYPE to PushKeys.TYPE_EXAM,
+                PushKeys.BODY to "Pick up where you left off",
+                PushKeys.SESSION_ID to "9"
+            ),
+            notificationTitle = null,
+            notificationBody = null
+        )
+
+        assertEquals(9L, message?.sessionId)
+    }
+
+    @Test
     fun `notification id is stable and distinct per exam`() {
         fun message(examId: Long) = PushMessage(
             title = null,

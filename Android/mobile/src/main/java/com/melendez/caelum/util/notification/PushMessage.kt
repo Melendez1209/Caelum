@@ -42,8 +42,8 @@ internal fun PushKind.fallbackTitleRes(): Int = when (this) {
 }
 
 /**
- * Data keys a sender may set. The Firebase console cannot fill these in, so exam deep links need a
- * server or the REST API; see Android/PUSH_NOTIFICATIONS.md for the full contract.
+ * Data keys a sender may set. The Firebase console cannot fill these in, so exam and session deep
+ * links need a server or the REST API.
  */
 internal object PushKeys {
     const val TYPE = "type"
