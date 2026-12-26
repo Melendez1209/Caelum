@@ -444,6 +444,12 @@
     <data name="chat_rename_confirm" xml:space="preserve">
     <value>Save</value>
   </data>
+    <data name="chat_rename_auto" xml:space="preserve">
+    <value>Auto</value>
+  </data>
+    <data name="chat_rename_no_messages" xml:space="preserve">
+    <value>This chat has no messages to summarise yet</value>
+  </data>
     <data name="average" xml:space="preserve">
     <value>Average</value>
   </data>

@@ -265,6 +265,10 @@ public sealed partial class MainWindow
             await page.ReloadAsync().ConfigureAwait(true);
     }
 
+    /// <summary>
+    ///     Opens the rename dialog. The auto button asks the model to summarise the conversation and
+    ///     fills the box with the result, so the student can still edit it before saving.
+    /// </summary>
     private async void OnRenameSessionClick(object sender, RoutedEventArgs e)
     {
         if (sender is not MenuFlyoutItem item || item.Tag is not long sessionId) return;
@@ -278,14 +282,130 @@ public sealed partial class MainWindow
         var input = new TextBox
         {
             Text = currentTitle,
+            MinWidth = 300,
             PlaceholderText = _strings.Get("chat_title_default"),
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
 
+        var autoButton = new Button
+        {
+            Content = _strings.Get("chat_rename_auto"),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+
+        var progress = new ProgressRing
+        {
+            Width = 20,
+            Height = 20,
+            IsActive = false,
+            Visibility = Visibility.Collapsed
+        };
+
+        var status = new TextBlock
+        {
+            MaxLines = 2,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            TextWrapping = TextWrapping.Wrap,
+            Visibility = Visibility.Collapsed
+        };
+
+        // The caption style is a framework resource, so it is looked up rather than assumed
+        if (Application.Current.Resources.TryGetValue("CaptionTextBlockStyle", out var caption))
+            status.Style = caption as Style;
+
+        var row = new Grid { ColumnSpacing = 8 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+
+        Grid.SetColumn(input, 0);
+        Grid.SetColumn(progress, 1);
+        Grid.SetColumn(autoButton, 2);
+
+        row.Children.Add(input);
+        row.Children.Add(progress);
+        row.Children.Add(autoButton);
+
+        var content = new StackPanel { Spacing = 8 };
+        content.Children.Add(row);
+        content.Children.Add(status);
+
+        void ShowStatus(string message)
+        {
+            status.Text = message;
+            status.Visibility = Visibility.Visible;
+        }
+
+        async void OnAutoTitle(object source, RoutedEventArgs args)
+        {
+            if (!AppServices.Llm.IsConfigured)
+            {
+                ShowStatus(_strings.Get("llm_not_configured"));
+                return;
+            }
+
+            autoButton.IsEnabled = false;
+            progress.IsActive = true;
+            progress.Visibility = Visibility.Visible;
+            status.Visibility = Visibility.Collapsed;
+
+            try
+            {
+                // A reasoning model can take a while to get round to a short title
+                using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+
+                var messages = await AppServices.Chats.GetMessagesAsync(sessionId).ConfigureAwait(true);
+
+                if (messages.Count == 0)
+                {
+                    ShowStatus(_strings.Get("chat_rename_no_messages"));
+                    return;
+                }
+
+                var result = await AppServices.Llm
+                    .GenerateTitleAsync(messages, cancellation.Token)
+                    .ConfigureAwait(true);
+
+                // Naming the chat from its opening message is a good enough answer when the
+                // conversation itself cannot be summarised
+                if (!result.IsSuccess &&
+                    messages.FirstOrDefault(message => message.Role == "user") is { } first)
+                {
+                    result = await AppServices.Llm
+                        .GenerateTitleAsync(first.Content, cancellation.Token)
+                        .ConfigureAwait(true);
+                }
+
+                if (!result.IsSuccess || string.IsNullOrWhiteSpace(result.Content))
+                {
+                    CrashLog.Log(new InvalidOperationException(
+                        $"Automatic title failed: {result.ErrorKind}. {result.Detail}"));
+
+                    ShowStatus(LocalizeLlmError(result.ErrorKind));
+                    return;
+                }
+
+                input.Text = result.Content;
+            }
+            catch (Exception exception)
+            {
+                CrashLog.Log(exception);
+                ShowStatus(_strings.Get("llm_error_generic"));
+            }
+            finally
+            {
+                autoButton.IsEnabled = true;
+                progress.IsActive = false;
+                progress.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        autoButton.Click += OnAutoTitle;
+
         var dialog = new ContentDialog
         {
             Title = _strings.Get("chat_rename_session"),
-            Content = input,
+            Content = content,
             PrimaryButtonText = _strings.Get("chat_rename_confirm"),
             CloseButtonText = _strings.Get("cancel"),
             XamlRoot = MainFrame.XamlRoot
@@ -296,6 +416,18 @@ public sealed partial class MainWindow
         // An empty name falls back to the default title the pane shows
         await AppServices.Chats.RenameAsync(sessionId, input.Text.Trim()).ConfigureAwait(true);
     }
+
+    /// <summary>Turns a model failure into the caption the rename dialog shows.</summary>
+    private string LocalizeLlmError(LlmErrorKind kind) => kind switch
+    {
+        LlmErrorKind.NotConfigured => _strings.Get("llm_not_configured"),
+        LlmErrorKind.Unauthorized => _strings.Get("llm_error_unauthorized"),
+        LlmErrorKind.NotFound => _strings.Get("llm_error_not_found"),
+        LlmErrorKind.RateLimited => _strings.Get("llm_error_rate_limited"),
+        LlmErrorKind.Network => _strings.Get("llm_error_network"),
+        LlmErrorKind.Cancelled => _strings.Get("llm_error_cancelled"),
+        _ => _strings.Get("llm_error_generic")
+    };
 
     /// <summary>
     ///     Picks the navigation entry that represents the conversation the chat page is showing, so

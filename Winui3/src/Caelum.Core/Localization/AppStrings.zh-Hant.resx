@@ -542,6 +542,12 @@
   <data name="chat_rename_confirm" xml:space="preserve">
     <value>儲存</value>
   </data>
+  <data name="chat_rename_auto" xml:space="preserve">
+    <value>自動</value>
+  </data>
+  <data name="chat_rename_no_messages" xml:space="preserve">
+    <value>這個對話還沒有訊息可以總結</value>
+  </data>
   <data name="average" xml:space="preserve">
     <value>平均分</value>
   </data>
