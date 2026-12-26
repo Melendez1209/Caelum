@@ -6,11 +6,10 @@
         the app never downgrades an https:// URL. Remote providers should still use HTTPS.
         User-installed CAs are trusted only in debug builds via debug-overrides.
     -->
-    <base-config cleartextTrafficPermitted="true">
+    <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>
-        <certificateTransparency enabled="false" />
     </base-config>
     <debug-overrides>
         <trust-anchors>
