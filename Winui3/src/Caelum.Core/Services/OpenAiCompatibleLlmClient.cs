@@ -8,9 +8,8 @@ using System.Text.Json.Serialization;
 namespace Caelum.Core.Services;
 
 /// <summary>
-///     Talks to an OpenAI compatible chat completion endpoint. LongCat, OpenAI itself and most self
-///     hosted gateways expose the same contract, so one client covers every provider the settings
-///     page offers.
+///     Talks to an OpenAI compatible chat completion endpoint. LongCat, OpenAI itself and most self-hosted
+///     gateways expose the same contract, so one client covers every provider the settings page offers.
 /// </summary>
 public sealed class OpenAiCompatibleLlmClient : IDisposable
 {
@@ -58,14 +57,13 @@ public sealed class OpenAiCompatibleLlmClient : IDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(apiKey);
         ArgumentException.ThrowIfNullOrWhiteSpace(model);
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, BuildChatUrl(baseUrl))
-        {
-            Content = JsonContent.Create(new ChatCompletionRequest(
-                model,
-                messages.Select(message => new LlmMessageContent(message.Role, message.Content)).ToList(),
-                stream,
-                maxTokens))
-        };
+        using var request = new HttpRequestMessage(HttpMethod.Post, BuildChatUrl(baseUrl));
+        request.Content = JsonContent.Create(new ChatCompletionRequest(
+            model,
+            messages.Select(message => new LlmMessageContent(message.Role, message.Content)).ToList(),
+            stream,
+            maxTokens)
+        );
 
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
 
@@ -189,7 +187,8 @@ public sealed class OpenAiCompatibleLlmClient : IDisposable
         {
             return LlmResult.Failure(LlmErrorKind.Cancelled);
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or IOException)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException
+                                       or IOException)
         {
             return LlmResult.Failure(LlmErrorKind.Network, ex.Message);
         }
@@ -197,6 +196,11 @@ public sealed class OpenAiCompatibleLlmClient : IDisposable
         try
         {
             var completion = JsonSerializer.Deserialize<ChatCompletionResponse>(body, JsonOptions);
+
+            // A provider can report the failure in the body while still answering 200
+            if (completion?.Error is not null)
+                return LlmResult.Failure(LlmErrorKind.Unknown, completion.Error.Message);
+
             var content = completion?.Choices?.ElementAtOrDefault(0)?.Message?.Content;
 
             return LlmResult.Success(content ?? string.Empty);
@@ -273,9 +277,10 @@ public sealed class OpenAiCompatibleLlmClient : IDisposable
             // The read deadline expired before the answer finished
             return LlmResult.Failure(LlmErrorKind.Network, ex.Message, builder.ToString());
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or IOException or JsonException)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException
+                                       or IOException or JsonException)
         {
-            // A dropped connection mid answer still leaves whatever arrived, so the caller can show it
+            // A dropped connection mid-answer still leaves whatever arrived, so the caller can show it
             return LlmResult.Failure(LlmErrorKind.Network, ex.Message, builder.ToString());
         }
 
@@ -287,25 +292,32 @@ public sealed class OpenAiCompatibleLlmClient : IDisposable
 
     private sealed record ChatCompletionRequest(
         [property: JsonPropertyName("model")] string Model,
-        [property: JsonPropertyName("messages")] IReadOnlyList<LlmMessageContent> Messages,
+        [property: JsonPropertyName("messages")]
+        IReadOnlyList<LlmMessageContent> Messages,
         [property: JsonPropertyName("stream")] bool Stream,
-        [property: JsonPropertyName("max_tokens")] int MaxTokens);
+        [property: JsonPropertyName("max_tokens")]
+        int MaxTokens);
 
     private sealed record LlmMessageContent(
         [property: JsonPropertyName("role")] string Role,
-        [property: JsonPropertyName("content")] string Content);
+        [property: JsonPropertyName("content")]
+        string Content);
 
     private sealed record ChatCompletionResponse(
-        [property: JsonPropertyName("choices")] IReadOnlyList<ChatChoice>? Choices,
+        [property: JsonPropertyName("choices")]
+        IReadOnlyList<ChatChoice>? Choices,
         [property: JsonPropertyName("error")] ChatError? Error);
 
     private sealed record ChatChoice(
-        [property: JsonPropertyName("message")] ChatMessageContent? Message,
+        [property: JsonPropertyName("message")]
+        ChatMessageContent? Message,
         [property: JsonPropertyName("delta")] ChatMessageContent? Delta);
 
     private sealed record ChatMessageContent(
-        [property: JsonPropertyName("content")] string? Content);
+        [property: JsonPropertyName("content")]
+        string? Content);
 
     private sealed record ChatError(
-        [property: JsonPropertyName("message")] string? Message);
+        [property: JsonPropertyName("message")]
+        string? Message);
 }

@@ -427,11 +427,14 @@ public sealed partial class ProphetsPage
 
         try
         {
-            using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+            using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(90));
 
-            var title = await AppServices.Llm
+            var result = await AppServices.Llm
                 .GenerateTitleAsync(firstMessage, cancellation.Token)
                 .ConfigureAwait(true);
+
+            // The opening message is a good enough name when the model has nothing to offer
+            var title = result.Content;
 
             if (string.IsNullOrWhiteSpace(title))
                 title = firstMessage.Length > 40 ? firstMessage[..40] : firstMessage;

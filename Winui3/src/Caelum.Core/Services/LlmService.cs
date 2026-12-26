@@ -1,3 +1,4 @@
+using System.Text;
 using Caelum.Core.Data;
 using Caelum.Core.Domain;
 using Caelum.Core.Localization;
@@ -116,30 +117,60 @@ public sealed class LlmService(
             .ConfigureAwait(false);
     }
 
+    /// <summary>How much of a conversation the title prompt carries, keeping the request small.</summary>
+    private const int MaxTitleTranscriptCharacters = 4000;
+
+    /// <summary>How many characters a generated title may carry.</summary>
+    private const int MaxTitleLength = 40;
+
     /// <summary>
-    ///     Asks the model for a short title that summarises the first message of a new session. The
-    ///     title falls back to an empty string when the model is unavailable, leaving the caller to
-    ///     use the truncated message instead.
+    ///     Tokens a title request may use. A reasoning model can spend a small budget before it gets
+    ///     round to writing the title, which comes back as an empty answer rather than an error.
     /// </summary>
-    public async Task<string> GenerateTitleAsync(
+    private const int TitleMaxTokens = 512;
+
+    /// <summary>
+    ///     Asks the model for a short title that summarises the first message of a new session.
+    /// </summary>
+    public Task<LlmResult> GenerateTitleAsync(
         string firstMessage,
+        CancellationToken cancellationToken = default) =>
+        RequestTitleAsync(_strings.Format("llm_title_prompt", firstMessage), cancellationToken);
+
+    /// <summary>Asks the model to summarise a whole conversation into a short title.</summary>
+    public async Task<LlmResult> GenerateTitleAsync(
+        IReadOnlyList<ChatMessage> conversation,
         CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(conversation);
+
+        var transcript = BuildTranscript(conversation);
+
+        if (transcript.Length == 0)
+            return LlmResult.Failure(LlmErrorKind.Unknown, "The conversation holds no text to summarise.");
+
+        return await RequestTitleAsync(
+            _strings.Format("llm_title_prompt_conversation", transcript),
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Sends one title prompt and trims the answer to a single short line.</summary>
+    private async Task<LlmResult> RequestTitleAsync(string prompt, CancellationToken cancellationToken)
     {
         var current = settings.Current;
         var option = (LlmProviderOption)current.LlmProviderValue;
 
-        if (option == LlmProviderOption.None) return string.Empty;
+        if (option == LlmProviderOption.None) return LlmResult.Failure(LlmErrorKind.NotConfigured);
 
         var apiKey = ReadApiKey();
 
-        if (string.IsNullOrWhiteSpace(apiKey)) return string.Empty;
+        if (string.IsNullOrWhiteSpace(apiKey)) return LlmResult.Failure(LlmErrorKind.NotConfigured);
 
         var baseUrl = ResolveBaseUrl(option, current.LlmBaseUrl);
         var model = ResolveModel(option, current.LlmModel);
 
-        if (string.IsNullOrWhiteSpace(baseUrl) || string.IsNullOrWhiteSpace(model)) return string.Empty;
-
-        var prompt = _strings.Format("llm_title_prompt", firstMessage);
+        if (string.IsNullOrWhiteSpace(baseUrl) || string.IsNullOrWhiteSpace(model))
+            return LlmResult.Failure(LlmErrorKind.NotConfigured);
 
         var result = await _client
             .CompleteAsync(
@@ -148,20 +179,52 @@ public sealed class LlmService(
                 model,
                 [new LlmMessage("user", prompt)],
                 stream: false,
-                maxTokens: 48,
+                maxTokens: TitleMaxTokens,
                 cancellationToken: cancellationToken)
             .ConfigureAwait(false);
 
-        if (!result.IsSuccess) return string.Empty;
+        if (!result.IsSuccess) return result;
 
         var title = result.Content.Trim();
 
-        if (title.Length == 0) return string.Empty;
+        // An empty answer is a failure the caller can act on, not a title it can save
+        if (title.Length == 0)
+            return LlmResult.Failure(
+                LlmErrorKind.Unknown,
+                "The model returned an empty title.",
+                result.Content);
 
         // Keep the title on one line and inside the column's reach
         var firstLine = title.Split('\n')[0].Trim();
 
-        return firstLine.Length > 40 ? firstLine[..40] : firstLine;
+        return LlmResult.Success(
+            firstLine.Length > MaxTitleLength ? firstLine[..MaxTitleLength] : firstLine);
+    }
+
+    /// <summary>
+    ///     Flattens a conversation into the plain text the title prompt carries, stopping once the
+    ///     budget is spent so a long session cannot make the request unwieldy.
+    /// </summary>
+    private static string BuildTranscript(IReadOnlyList<ChatMessage> conversation)
+    {
+        var builder = new StringBuilder();
+
+        foreach (var message in conversation)
+        {
+            if (string.IsNullOrWhiteSpace(message.Content)) continue;
+
+            if (builder.Length > 0) builder.AppendLine();
+
+            builder.Append(message.Role).Append(": ").Append(message.Content.Trim());
+
+            if (builder.Length >= MaxTitleTranscriptCharacters) break;
+        }
+
+        var transcript = builder.ToString();
+
+        return transcript.Length > MaxTitleTranscriptCharacters
+            ? transcript[..MaxTitleTranscriptCharacters]
+            : transcript;
     }
 
     private string? ReadApiKey() => secrets.Read(ApiKeySlot);

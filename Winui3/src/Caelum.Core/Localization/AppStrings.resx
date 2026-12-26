@@ -395,6 +395,10 @@
     <value>Summarize the following message in a short title of at most 20 characters. Output only the title, nothing else:
 %1$s</value>
   </data>
+    <data name="llm_title_prompt_conversation" xml:space="preserve">
+    <value>Summarize the following conversation in a short title of at most 20 characters. Output only the title, nothing else:
+%1$s</value>
+  </data>
     <data name="llm_exam_context_lead" xml:space="preserve">
     <value>The following is the student's exam data provided by the app. Use it to answer, and do not invent data:</value>
   </data>

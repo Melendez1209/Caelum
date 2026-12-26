@@ -493,6 +493,10 @@
     <value>用不超过 20 个字总结下面这句话，只输出标题，不要输出其他内容：
 %1$s</value>
   </data>
+  <data name="llm_title_prompt_conversation" xml:space="preserve">
+    <value>用不超过 20 个字总结下面这段对话，只输出标题，不要输出其他内容：
+%1$s</value>
+  </data>
   <data name="llm_exam_context_lead" xml:space="preserve">
     <value>以下是应用提供的学生考试数据，请据此回答，不要编造数据：</value>
   </data>

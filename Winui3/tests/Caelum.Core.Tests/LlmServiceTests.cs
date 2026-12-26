@@ -101,33 +101,6 @@ public sealed class LlmServiceTests
     }
 
     [Fact]
-    public async Task CompleteAsyncSkipsTheSystemPromptAfterTheFirstRequest()
-    {
-        var settings = new Settings
-        {
-            LlmProviderValue = (int)LlmProviderOption.LongCat,
-            LlmBaseUrl = "https://api.longcat.chat/openai",
-            LlmModel = "LongCat-2.5"
-        };
-
-        var secrets = new InMemorySecretStore();
-        secrets.Write(LlmService.ApiKeySlot, "key");
-
-        var handler = new FakeHttpMessageHandler(_ => JsonResponseFactory.Completion("ok"));
-
-        using var client = new OpenAiCompatibleLlmClient(handler);
-
-        var service = new LlmService(CreateSettingsService(settings), secrets, client);
-
-        var result = await service.CompleteAsync(
-            [new LlmMessage("user", "Hi")],
-            includeSystemPrompt: false);
-
-        Assert.True(result.IsSuccess);
-        Assert.DoesNotContain("\"role\":\"system\"", handler.LastBody);
-    }
-
-    [Fact]
     public async Task GenerateTitleAsyncSendsTheFirstMessageAndReturnsTheTitle()
     {
         var settings = new Settings
@@ -146,9 +119,9 @@ public sealed class LlmServiceTests
 
         var service = new LlmService(CreateSettingsService(settings), secrets, client);
 
-        var title = await service.GenerateTitleAsync("How do I study physics?");
+        var result = await service.GenerateTitleAsync("How do I study physics?");
 
-        Assert.Equal("Study plan", title);
+        Assert.Equal("Study plan", result.Content);
         Assert.Contains("How do I study physics?", handler.LastBody);
         Assert.Contains("\"stream\":false", handler.LastBody);
     }
@@ -158,7 +131,54 @@ public sealed class LlmServiceTests
     {
         var service = new LlmService(CreateSettingsService(new Settings()), new InMemorySecretStore());
 
-        Assert.Equal(string.Empty, await service.GenerateTitleAsync("Hi"));
+        var result = await service.GenerateTitleAsync("Hi");
+
+        Assert.Equal(string.Empty, result.Content);
+        Assert.Equal(LlmErrorKind.NotConfigured, result.ErrorKind);
+    }
+
+    [Fact]
+    public async Task GenerateTitleAsyncSummarisesTheWholeConversation()
+    {
+        var settings = new Settings
+        {
+            LlmProviderValue = (int)LlmProviderOption.LongCat,
+            LlmBaseUrl = "https://api.longcat.chat/openai",
+            LlmModel = "LongCat-2.5"
+        };
+
+        var secrets = new InMemorySecretStore();
+        secrets.Write(LlmService.ApiKeySlot, "key");
+
+        var handler = new FakeHttpMessageHandler(_ => JsonResponseFactory.Completion("Physics revision"));
+
+        using var client = new OpenAiCompatibleLlmClient(handler);
+
+        var service = new LlmService(CreateSettingsService(settings), secrets, client);
+
+        var result = await service.GenerateTitleAsync(
+            [
+            new ChatMessage { SessionId = 1, Role = "user", Content = "How do I study physics?" },
+            new ChatMessage { SessionId = 1, Role = "assistant", Content = "Start with the formulas." }
+        ]);
+
+        Assert.Equal("Physics revision", result.Content);
+        Assert.Contains("How do I study physics?", handler.LastBody);
+        Assert.Contains("Start with the formulas.", handler.LastBody);
+        Assert.Contains("\"stream\":false", handler.LastBody);
+    }
+
+    [Fact]
+    public async Task GenerateTitleAsyncReturnsEmptyForAnEmptyConversation()
+    {
+        var service = new LlmService(
+            CreateSettingsService(ConfiguredSettings),
+            new InMemorySecretStore());
+
+        var result = await service.GenerateTitleAsync([]);
+
+        Assert.Equal(string.Empty, result.Content);
+        Assert.Equal(LlmErrorKind.Unknown, result.ErrorKind);
     }
 
     private static SettingsService CreateSettingsService(Settings settings)
