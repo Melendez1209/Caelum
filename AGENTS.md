@@ -120,6 +120,8 @@ comments, commit messages, Markdown files and similar content in British English
 - Default branch is `main`. Feature work happens on per-platform branches: `dev_web`, `dev_android`,
   `dev_harmony`.
   Currently checked out: `dev_web`.
+- When doing multi-platform development on `dev_CrossPlatform`, dispatch tasks for different
+  platforms to multiple subagents instead of handling every platform in one agent context.
 - All Git commits require explicit human confirmation before running.
 - Pushes to `main` touching `Web/**` trigger `.github/workflows/static.yml`, which deploys the **raw
   `Web/` directory** to GitHub Pages — there is no build step, so `src/`/`css/` edits go live as-is
