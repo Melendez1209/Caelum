@@ -305,10 +305,6 @@ public sealed partial class ProphetsPage
 
         var userText = NormalizeLineEndings(trimmed);
 
-        // The role prompt is only injected on the session's first request; later turns rely on the
-        // conversation history
-        var isFirstRequest = _messages.Count == 0;
-
         AddMessage(new ChatBubble(userText, isUser: true));
 
         PromptBox.Text = string.Empty;
@@ -344,18 +340,13 @@ public sealed partial class ProphetsPage
 
         try
         {
-            // The exam data is only injected on the session's first request; later turns rely on
-            // the conversation history
-            var context = isFirstRequest
-                ? await BuildContextAsync().ConfigureAwait(true)
-                : null;
+            // The exam data goes with every request: the history is trimmed, so a context sent only
+            // once would fall out of the window after a long conversation
+            var context = await BuildContextAsync().ConfigureAwait(true);
 
-            var result = await AppServices.Llm.CompleteAsync(
-                history,
-                context,
-                progress,
-                cancellation.Token,
-                includeSystemPrompt: isFirstRequest).ConfigureAwait(true);
+            var result = await AppServices.Llm
+                .CompleteAsync(history, context, progress, cancellation.Token)
+                .ConfigureAwait(true);
 
             pending.IsPending = false;
             pending.Text = result.Content;
