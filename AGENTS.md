@@ -18,7 +18,8 @@ comments, commit messages, Markdown files and similar content in British English
   `Caelum.Core/Data/DatabaseMigrator.cs` upgrades an existing database in place (tracked by
   `PRAGMA user_version`) and fresh installs are created at the latest schema by `EnsureCreated`. Add
   a migration step there when the model changes; never delete a released database. The Android
-  database is still at version 1 and is rebuilt on schema changes until the first release.
+  database is versioned by the `MIGRATION_*` steps in `AppDatabase.kt`; add one when the model
+  changes.
 
 ## Repository layout (monorepo, single git repo at root)
 
