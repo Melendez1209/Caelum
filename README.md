@@ -5,7 +5,8 @@
 **澄迹 (Caelum)** — *迹明，学自澄 · Trace toward clarity.*
 
 A free exam-score analysis app for students. It helps you record exams, visualise your progress
-across subjects and stay motivated. The app is local first: your data never leaves your device.
+across subjects and stay motivated. The app is local first: your data stays on your device except
+where a specific feature needs to send it.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
@@ -21,9 +22,9 @@ across subjects and stay motivated. The app is local first: your data never leav
   its historical average.
 - **Favourites and sharing** — Pin the exams you care about and share a summary or the full detail
   sheet through the Windows share sheet.
-- **Local first** — Exams, settings and preferences live in a local database. There is no account
-  and no telemetry. The only network request is the optional city lookup, which is described in
-  the privacy policy.
+- **Local first** — Exams, settings and preferences live in a local database. Data leaves the
+  device only for the optional AI assistant, account sign-in, crash reports, push notifications,
+  system backup or the city lookup; the privacy policy explains what each one sends.
 - **Personalisation** — Follow the system theme or force light or dark, and switch the interface
   between English (United States), English (United Kingdom), 简体中文 and 繁體中文.
 
@@ -47,11 +48,18 @@ the changelog.
 
 ## Privacy
 
-Caelum stores your exams in a local database on your device. There is no server, no analytics and
-no third-party SDK that reads your data. The only feature that sends anything off the device is
-the optional city lookup: when you ask the app to fill in your region, your approximate
-coordinates are sent to a third-party geocoding service to be resolved into a city name, and are
-never stored. The full policy is published at
+Caelum stores your exams, marks, settings and conversations in a local database on your device.
+The Android edition optionally signs you in through Firebase Authentication, and can report
+crashes through Firebase Crashlytics and receive exam reminders and app announcements through
+Firebase Cloud Messaging; crash reporting and push notifications are on by default and can be
+switched off in Settings. The Android and Windows editions send chat messages and exam context to
+the model provider you choose when you use the AI assistant. There is no usage analytics SDK and
+no advertising SDK. The optional city lookup reads the last known network location and passes
+approximate coordinates to the system geocoder; the coordinates are not stored. Android system
+backup may include this local data, except for the encrypted file that stores the AI assistant's
+API key.
+
+The full policy is published at
 <https://melendez1209.github.io/Caelum/privacy.html>.
 
 ## Build from source
