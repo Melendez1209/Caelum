@@ -38,12 +38,10 @@ internal fun rememberScreenWidthBackOwner(
     }
 
     // Install the owner on the view tree rather than providing it through a composition local, so
-    // that dialogs opened from this tree keep resolving the owner of their own window, and with it
+    // that dialogues opened from this tree keep resolving the owner of their own window, and with it
     // their own back handling
-    remember(view, owner) {
-        view.setViewTreeNavigationEventDispatcherOwner(owner)
-    }
     DisposableEffect(view, owner) {
+        view.setViewTreeNavigationEventDispatcherOwner(owner)
         onDispose { view.setViewTreeNavigationEventDispatcherOwner(null) }
     }
 

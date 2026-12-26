@@ -116,6 +116,36 @@ class ExamCoreKtTest {
         assertEquals("", snappedScore(0.5f, "."))
     }
 
+    // --- split score wheels ---
+
+    @Test
+    fun `Integer wheel spans every whole mark up to the full mark`() {
+        assertEquals(151, scoreIntegerCount("150"))
+        assertEquals(101, scoreIntegerCount("100"))
+        assertEquals(1, scoreIntegerCount("0.5"))
+        assertEquals(0, scoreIntegerCount(""))
+        assertEquals(0, scoreIntegerCount("."))
+        assertEquals(0, scoreIntegerCount("0"))
+    }
+
+    @Test
+    fun `Half points are read from the mark and written back`() {
+        assertEquals(98, scoreIntegerPart("98.5"))
+        assertEquals(0, scoreIntegerPart(""))
+        assertEquals(1, scoreHalfPart("98.5"))
+        assertEquals(0, scoreHalfPart("98"))
+        assertEquals("98.5", scoreValueOf(98, 1))
+        assertEquals("98", scoreValueOf(98, 0))
+    }
+
+    @Test
+    fun `Half point is only allowed below a whole full mark`() {
+        assertTrue(scoreHalfAllowed(149, "150"))
+        assertFalse(scoreHalfAllowed(150, "150"))
+        assertTrue(scoreHalfAllowed(150, "150.5"))
+        assertFalse(scoreHalfAllowed(0, ""))
+    }
+
     // --- buildExamScores ---
 
     @Test

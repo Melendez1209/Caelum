@@ -33,10 +33,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,10 +45,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.google.accompanist.pager.HorizontalPagerIndicator
 import com.melendez.caelum.R
 import com.melendez.caelum.ui.components.Haptics.select
 import com.melendez.caelum.ui.components.Haptics.tap
+import com.melendez.caelum.ui.components.HorizontalPagerIndicator
 import com.melendez.caelum.ui.components.generalsets.RegionField
 import com.melendez.caelum.ui.components.generalsets.SubjectSelector
 import com.melendez.caelum.ui.components.rememberEnabledHaptics
@@ -59,12 +59,19 @@ import com.melendez.caelum.util.settings.Identity
 import com.melendez.caelum.util.settings.PreferenceUtil
 import kotlinx.coroutines.launch
 
+private val stringSetSaver = listSaver<Set<String>, String>(
+    save = { it.toList() },
+    restore = { it.toSet() }
+)
+
 @Composable
 fun Guide(navigator: Navigator) {
-    var selectedIdentity by remember { mutableIntStateOf(Identity.STUDENT) }
-    var selectedGrade by remember { mutableIntStateOf(StudentGrade.NONE) }
-    var region by remember { mutableStateOf("") }
-    val selectedSubjects = remember { mutableStateOf(setOf<String>()) }
+    var selectedIdentity by rememberSaveable { mutableStateOf(Identity.STUDENT) }
+    var selectedGrade by rememberSaveable { mutableStateOf(StudentGrade.NONE) }
+    var region by rememberSaveable { mutableStateOf("") }
+    val selectedSubjects = rememberSaveable(stateSaver = stringSetSaver) {
+        mutableStateOf(setOf())
+    }
     val preferenceUtil: PreferenceUtil = viewModel()
 
     val pagerState = rememberPagerState { 5 }
@@ -125,12 +132,7 @@ fun Guide(navigator: Navigator) {
         // Page indicator
         HorizontalPagerIndicator(
             pagerState = pagerState,
-            pageCount = 5,
-            modifier = Modifier.padding(16.dp),
-            activeColor = MaterialTheme.colorScheme.primary,
-            inactiveColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
-            indicatorWidth = 10.dp,
-            spacing = 8.dp
+            modifier = Modifier.padding(16.dp)
         )
 
         Row(
@@ -231,7 +233,7 @@ fun IdentitySelection(
                 Identity.TEACHER to R.string.teacher,
                 Identity.PARENT to R.string.parent,
             )
-            identityOptions.forEach { (constant, textRes) ->
+            identityOptions.forEach { [constant, textRes] ->
                 Row(
                     modifier =
                         Modifier

@@ -1,6 +1,7 @@
 package com.melendez.caelum
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -18,6 +19,7 @@ import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSiz
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -27,7 +29,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.scene.DialogSceneStrategy
 import androidx.navigation3.ui.NavDisplay
-import com.google.android.gms.tasks.OnCompleteListener
 import com.google.firebase.messaging.FirebaseMessaging
 import com.melendez.caelum.colour.LocalTonalPalettes
 import com.melendez.caelum.colour.TonalPalettes.Companion.toTonalPalettes
@@ -72,17 +73,28 @@ import com.melendez.caelum.ui.screens.settings.appearance.Appearance
 import com.melendez.caelum.ui.screens.settings.appearance.Language
 import com.melendez.caelum.ui.theme.CaelumTheme
 import com.melendez.caelum.ui.theme.DEFAULT_SEED_COLOR
+import com.melendez.caelum.ui.viewmodel.ExamViewModel
 import com.melendez.caelum.util.biometric.AppLockState
 import com.melendez.caelum.util.biometric.ProtectedScreen
 import com.melendez.caelum.util.biometric.toProtectedScreenSet
 import com.melendez.caelum.util.getUnifiedSizeClass
+import com.melendez.caelum.util.notification.ChatNotifier
+import com.melendez.caelum.util.notification.PushNotifier
+import com.melendez.caelum.util.notification.PushPreferences
 import com.melendez.caelum.util.settings.DarkThemePreference
 import com.melendez.caelum.util.settings.PreferenceUtil
 import com.melendez.caelum.util.settings.paletteStyles
+import kotlinx.coroutines.flow.first
 
 @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
 class MainActivity : AppCompatActivity() {
     private val TAG = "Melendez"
+
+    /** Session a notification asked to open, consumed by the Compose navigation below */
+    private val openChatRequest = mutableStateOf<Long?>(null)
+
+    /** Exam an exam reminder asked to open, consumed by the Compose navigation below */
+    private val openExamRequest = mutableStateOf<Long?>(null)
 
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -113,21 +125,9 @@ class MainActivity : AppCompatActivity() {
         window.isNavigationBarContrastEnforced = false
 
         askNotificationPermission()
-        // Get FCM token; Firebase is optional while the project is not wired up to Google services
-        try {
-            FirebaseMessaging.getInstance().token.addOnCompleteListener(OnCompleteListener { task ->
-                if (!task.isSuccessful) {
-                    Log.w(TAG, "Failed to retrieve FCM token", task.exception)
-                    return@OnCompleteListener
-                }
-                // Get a new token
-                val token = task.result
-                Log.d(TAG, "FCM token: $token")
-                // TODO: Send the token to the back-end server
-            })
-        } catch (_: IllegalStateException) {
-            Log.d(TAG, "Firebase Messaging is not configured, skipping token retrieval")
-        }
+        consumeChatIntent(intent)
+        consumeExamIntent(intent)
+        registerForPush()
 
         setContent {
             val windowSizeClass = calculateWindowSizeClass(this)
@@ -136,6 +136,7 @@ class MainActivity : AppCompatActivity() {
                 windowWidthSizeClass = windowSizeClass.widthSizeClass
             )
             val viewModelPreferenceUtil: PreferenceUtil = viewModel()
+            val examViewModel: ExamViewModel = viewModel()
 
 
             // Collect settings and update loading state
@@ -144,10 +145,10 @@ class MainActivity : AppCompatActivity() {
 
             val isSystemInDarkTheme = isSystemInDarkTheme()
             // Current dark theme settings that should be used
-            val darkThemePreference = settings?.let {
+            val darkThemePreference = settings?.let { (val darkThemeValue, val contrastLevel) ->
                 DarkThemePreference(
-                    darkThemeValue = it.darkThemeValue,
-                    contrastLevel = it.contrastLevel
+                    darkThemeValue = darkThemeValue,
+                    contrastLevel = contrastLevel
                 )
             } ?: DarkThemePreference()
             val isDarkTheme = darkThemePreference.isDarkTheme(isSystemInDarkTheme)
@@ -236,6 +237,21 @@ class MainActivity : AppCompatActivity() {
                                 val navigator = remember(navigationState, haptics) {
                                     Navigator(navigationState) { haptics?.tap() }
                                 }
+                                val openChatSessionId = openChatRequest.value
+                                LaunchedEffect(openChatSessionId) {
+                                    val sessionId = openChatSessionId ?: return@LaunchedEffect
+                                    navigator.navigate(Screens.Prophets(sessionId = sessionId))
+                                    openChatRequest.value = null
+                                }
+                                val openExamId = openExamRequest.value
+                                LaunchedEffect(openExamId) {
+                                    val examId = openExamId ?: return@LaunchedEffect
+                                    // The exam may have been deleted since the push was sent
+                                    val exists =
+                                        examViewModel.examWithScores(examId).first() != null
+                                    if (exists) navigator.navigate(Screens.Detail(examId = examId))
+                                    openExamRequest.value = null
+                                }
                                 val entryProvider = entryProvider {
                                     entry<Screens.Guide> { Guide(navigator = navigator) }
                                     entry<Screens.Main> { MainScreen(navigator = navigator) }
@@ -285,7 +301,11 @@ class MainActivity : AppCompatActivity() {
                                                         ProtectedScreen.PROPHETS in protectedScreens,
                                                 onCancel = { navigator.goBack() },
                                             ) {
-                                                Prophets(navigator = navigator, examId = key.examId)
+                                                Prophets(
+                                                    navigator = navigator,
+                                                    examId = key.examId,
+                                                    sessionId = key.sessionId
+                                                )
                                             }
                                         }
                                     }
@@ -312,6 +332,52 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        consumeChatIntent(intent)
+        consumeExamIntent(intent)
+    }
+
+    /** Reads the "open this conversation" request carried by a reply notification */
+    private fun consumeChatIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(ChatNotifier.EXTRA_OPEN_CHAT, false) != true) return
+        openChatRequest.value = intent.getLongExtra(ChatNotifier.EXTRA_SESSION_ID, 0L)
+        intent.removeExtra(ChatNotifier.EXTRA_OPEN_CHAT)
+    }
+
+    /** Reads the "open this exam" request carried by an exam reminder */
+    private fun consumeExamIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(PushNotifier.EXTRA_OPEN_EXAM, false) != true) return
+        openExamRequest.value = intent.getLongExtra(PushNotifier.EXTRA_EXAM_ID, 0L)
+            .takeIf { it > 0L }
+        intent.removeExtra(PushNotifier.EXTRA_OPEN_EXAM)
+        intent.removeExtra(PushNotifier.EXTRA_EXAM_ID)
+    }
+
+    /** Stores the registration token; the service also receives it when Firebase refreshes it */
+    private fun registerForPush() {
+        try {
+            val messaging = FirebaseMessaging.getInstance()
+            @Suppress("DEPRECATION")
+            messaging.token.addOnCompleteListener { task ->
+                val token = if (task.isSuccessful) task.result else null
+                if (!token.isNullOrBlank()) {
+                    PushPreferences.saveToken(this, token)
+                    if (BuildConfig.DEBUG) Log.d(TAG, "Push token: $token")
+                    return@addOnCompleteListener
+                }
+                // A project that enables the installation-id registration mode rejects getToken(),
+                // and then delivers the token through onRegistered instead
+                messaging.register().addOnFailureListener { error ->
+                    Log.w(TAG, "Push registration failed", error)
+                }
+            }
+        } catch (_: IllegalStateException) {
+            Log.d(TAG, "Firebase Messaging is not configured, skipping registration")
         }
     }
 }

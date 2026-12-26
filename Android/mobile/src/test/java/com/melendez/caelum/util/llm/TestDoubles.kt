@@ -27,7 +27,7 @@ class FakeStrings : LlmStrings {
 
     override fun get(resId: Int): String = values[resId] ?: "str:$resId"
     override fun format(resId: Int, vararg args: Any): String =
-        get(resId).replace("%1\$s", args.firstOrNull().toString())
+        get(resId).replace($$"%1$s", args.firstOrNull().toString())
 }
 
 /** Captures the arguments of the last completion or model-list request. */
@@ -41,6 +41,8 @@ class RecordingLlmClient : OpenAiCompatibleLlmClient() {
     var capturedModel: String = ""
     var capturedModelsBaseUrl: String = ""
     var capturedModelsApiKey: String = ""
+    var capturedWebSearch: WebSearchCapability = WebSearchCapability.NONE
+    var capturedCallTimeoutMs: Long? = null
 
     override suspend fun complete(
         baseUrl: String,
@@ -49,23 +51,28 @@ class RecordingLlmClient : OpenAiCompatibleLlmClient() {
         messages: List<LlmMessage>,
         stream: Boolean,
         maxTokens: Int,
-        progress: ((String) -> Unit)?
+        progress: ((String) -> Unit)?,
+        reasoningProgress: ((String) -> Unit)?,
+        webSearch: WebSearchCapability,
+        callTimeoutMs: Long?
     ): LlmResult {
         capturedBaseUrl = baseUrl
         capturedModel = model
         capturedMessages = messages
         capturedStream = stream
         capturedMaxTokens = maxTokens
+        capturedWebSearch = webSearch
+        capturedCallTimeoutMs = callTimeoutMs
         progress?.invoke(result.content)
+        reasoningProgress?.invoke(result.reasoning)
         return result
     }
 
-    override suspend fun testConnection(baseUrl: String, apiKey: String, model: String): LlmResult {
-        capturedBaseUrl = baseUrl
-        capturedModel = model
-        capturedStream = false
-        return result
-    }
+    override suspend fun testConnection(
+        baseUrl: String,
+        apiKey: String,
+        model: String
+    ): LlmResult = super.testConnection(baseUrl, apiKey, model)
 
     override suspend fun listModels(baseUrl: String, apiKey: String): LlmModelsResult {
         capturedModelsBaseUrl = baseUrl

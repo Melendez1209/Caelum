@@ -18,13 +18,16 @@ import kotlinx.coroutines.launch
 
 /** State of the add-provider sheet, shared by the settings page and the onboarding guide. */
 data class LlmProviderEditorUiState(
-    val option: LlmProviderOption = LlmProviderOption.LONG_CAT,
+    /** No preset is selected until the user picks one, so LongCat is not preselected. */
+    val option: LlmProviderOption? = null,
     val models: List<String> = emptyList(),
     val isLoadingModels: Boolean = false,
     val modelsError: String? = null,
     /** True when the provider has no model-list endpoint, so the model is typed by hand. */
     val modelsUnavailable: Boolean = false,
     val isTesting: Boolean = false,
+    /** True once the endpoint, key and model have passed a connection test. */
+    val tested: Boolean = false,
     val message: String? = null,
     val saved: Boolean = false
 )
@@ -40,12 +43,10 @@ class LlmProviderEditorViewModel(application: Application) : AndroidViewModel(ap
     private val _uiState = MutableStateFlow(LlmProviderEditorUiState())
     val uiState: StateFlow<LlmProviderEditorUiState> = _uiState.asStateFlow()
 
-    val nameState = TextFieldState(onTextChanged = { clearMessage() })
-    val baseUrlState = TextFieldState(
-        initialText = LlmProviderPresets.LONG_CAT.defaultBaseUrl,
-        onTextChanged = { clearMessage() }
-    )
-    val apiKeyState = TextFieldState(onTextChanged = { clearMessage() })
+    // The name does not affect connectivity, so editing it must not invalidate a passing test.
+    val nameState = TextFieldState(onTextChanged = { clearMessageOnly() })
+    val baseUrlState = TextFieldState(onTextChanged = { invalidateTest() })
+    val apiKeyState = TextFieldState(onTextChanged = { invalidateTest() })
     val modelState = TextFieldState(onTextChanged = { clearMessage() })
 
     val name: String get() = nameState.text.toString()
@@ -54,21 +55,24 @@ class LlmProviderEditorViewModel(application: Application) : AndroidViewModel(ap
     val model: String get() = modelState.text.toString()
 
     fun onOptionChange(option: LlmProviderOption) {
-        val preset = LlmProviderPresets.find(option)
+        (val defaultBaseUrl, val defaultModel) = LlmProviderPresets.find(option)
         nameState.setTextAndPlaceCursorAtEnd(deps.strings.get(option.labelRes))
-        baseUrlState.setTextAndPlaceCursorAtEnd(preset.defaultBaseUrl)
-        modelState.setTextAndPlaceCursorAtEnd(preset.defaultModel)
+        baseUrlState.setTextAndPlaceCursorAtEnd(defaultBaseUrl)
+        modelState.setTextAndPlaceCursorAtEnd(defaultModel)
         _uiState.value = _uiState.value.copy(
             option = option,
             models = emptyList(),
             modelsUnavailable = false,
             modelsError = null,
+            tested = false,
             message = null
         )
     }
 
     fun onModelChange(value: String) {
         modelState.setTextAndPlaceCursorAtEnd(value)
+        // Picking from the verified list keeps the test valid; typing one by hand does not.
+        _uiState.value = _uiState.value.copy(tested = _uiState.value.models.isNotEmpty())
     }
 
     /**
@@ -77,7 +81,8 @@ class LlmProviderEditorViewModel(application: Application) : AndroidViewModel(ap
      */
     fun fetchModels() {
         if (_uiState.value.isLoadingModels || baseUrl.isBlank() || apiKey.isBlank()) return
-        _uiState.value = _uiState.value.copy(isLoadingModels = true, modelsError = null, message = null)
+        _uiState.value =
+            _uiState.value.copy(isLoadingModels = true, modelsError = null, message = null)
         viewModelScope.launch {
             val result = deps.llmService.listModels(baseUrl, apiKey)
             if (result.isSuccess) {
@@ -91,38 +96,74 @@ class LlmProviderEditorViewModel(application: Application) : AndroidViewModel(ap
                 _uiState.value = _uiState.value.copy(
                     isLoadingModels = false,
                     models = result.models,
-                    modelsUnavailable = false
+                    modelsUnavailable = false,
+                    tested = true
                 )
             } else {
                 _uiState.value = _uiState.value.copy(
                     isLoadingModels = false,
                     modelsUnavailable = true,
-                    modelsError = modelsErrorText(result)
+                    modelsError = modelsErrorText(result),
+                    tested = false
                 )
             }
+        }
+    }
+
+    /**
+     * Runs the connection test: fetches the model list when the provider exposes one, otherwise
+     * verifies the typed model with a real completion. A successful test unlocks saving.
+     */
+    fun testConnection() {
+        val state = _uiState.value
+        if (state.isTesting || state.isLoadingModels) return
+        if (baseUrl.isBlank() || model.isBlank() || apiKey.isBlank()) {
+            _uiState.value = state.copy(
+                message = deps.strings.get(R.string.llm_error_not_configured)
+            )
+            return
+        }
+        if (state.modelsUnavailable) {
+            testTypedModel()
+        } else {
+            fetchModels()
         }
     }
 
     /** Verifies a manually typed model with a real completion, for providers without a model list. */
-    fun testConnection() {
-        if (_uiState.value.isTesting || baseUrl.isBlank() || model.isBlank()) return
-        _uiState.value = _uiState.value.copy(isTesting = true, message = null, modelsError = null)
+    private fun testTypedModel() {
+        if (_uiState.value.isTesting) return
+        _uiState.value = _uiState.value
+            .copy(isTesting = true, message = null, modelsError = null, tested = false)
         viewModelScope.launch {
-            val result = deps.llmService.testConnection(baseUrl, model, apiKey)
-            val message = if (result.isSuccess) {
+            (val isSuccess, val message1 = message) = deps.llmService.testConnection(
+                baseUrl,
+                model,
+                apiKey
+            )
+            val message = if (isSuccess) {
                 deps.strings.get(R.string.llm_test_success)
             } else {
                 deps.strings.format(
                     R.string.llm_test_failure,
-                    result.message.ifBlank { deps.strings.get(R.string.llm_error_unknown) }
+                    message1.ifBlank { deps.strings.get(R.string.llm_error_unknown) }
                 )
             }
-            _uiState.value = _uiState.value.copy(isTesting = false, message = message)
+            _uiState.value = _uiState.value.copy(
+                isTesting = false,
+                message = message,
+                tested = isSuccess
+            )
         }
     }
 
     fun save() {
-        val name = this.name.trim().ifBlank { deps.strings.get(_uiState.value.option.labelRes) }
+        if (!_uiState.value.tested) return
+        // A hand-typed endpoint has no preset; fall back to the endpoint itself as the name.
+        val option = _uiState.value.option
+        val name = this.name.trim()
+            .ifBlank { option?.let { deps.strings.get(it.labelRes) }.orEmpty() }
+            .ifBlank { baseUrl }
         if (baseUrl.isBlank() || model.isBlank() || apiKey.isBlank()) {
             _uiState.value = _uiState.value.copy(
                 message = deps.strings.get(R.string.llm_error_not_configured)
@@ -134,7 +175,7 @@ class LlmProviderEditorViewModel(application: Application) : AndroidViewModel(ap
                 name = name,
                 baseUrl = baseUrl,
                 model = model,
-                optionValue = _uiState.value.option.value,
+                optionValue = option?.value ?: LlmProviderOption.NONE_VALUE,
                 apiKey = apiKey,
                 models = _uiState.value.models
             )
@@ -143,8 +184,27 @@ class LlmProviderEditorViewModel(application: Application) : AndroidViewModel(ap
     }
 
     private fun clearMessage() {
+        if (_uiState.value.message != null || _uiState.value.tested) {
+            _uiState.value = _uiState.value.copy(message = null, tested = false)
+        }
+    }
+
+    /** Clears a stale message without invalidating a passing connection test. */
+    private fun clearMessageOnly() {
         if (_uiState.value.message != null) {
             _uiState.value = _uiState.value.copy(message = null)
+        }
+    }
+
+    /** Editing the endpoint or key invalidates the fetched model list as well as the test. */
+    private fun invalidateTest() {
+        clearMessage()
+        if (_uiState.value.models.isNotEmpty() || _uiState.value.modelsUnavailable) {
+            _uiState.value = _uiState.value.copy(
+                models = emptyList(),
+                modelsUnavailable = false,
+                modelsError = null
+            )
         }
     }
 

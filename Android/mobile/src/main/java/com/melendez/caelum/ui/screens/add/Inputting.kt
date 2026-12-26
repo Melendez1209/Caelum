@@ -1,11 +1,23 @@
 package com.melendez.caelum.ui.screens.add
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.text.KeyboardOptions
@@ -21,10 +33,13 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Keyboard
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
@@ -34,21 +49,26 @@ import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ScrollField
+import androidx.compose.material3.ScrollFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberScrollFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -81,6 +101,11 @@ import com.melendez.caelum.util.defaultScoreInputs
 import com.melendez.caelum.util.formatScoreInput
 import com.melendez.caelum.util.parseScoreOrNull
 import com.melendez.caelum.util.processScoreInput
+import com.melendez.caelum.util.scoreHalfAllowed
+import com.melendez.caelum.util.scoreHalfPart
+import com.melendez.caelum.util.scoreIntegerCount
+import com.melendez.caelum.util.scoreIntegerPart
+import com.melendez.caelum.util.scoreValueOf
 import com.melendez.caelum.util.settings.PreferenceUtil
 import com.melendez.caelum.util.settings.examSubjectKeys
 import com.melendez.caelum.util.settings.subjectKeyToStringResource
@@ -89,8 +114,12 @@ import com.melendez.caelum.util.sliderSteps
 import com.melendez.caelum.util.sliderValue
 import com.melendez.caelum.util.snappedScore
 import com.melendez.caelum.util.validateScoreInputs
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.lerp as lerpColor
+import androidx.compose.ui.text.lerp as lerpTextStyle
 
 private val NUMBER_PATTERN = Regex("^\\d*\\.?\\d*$")
 
@@ -120,7 +149,9 @@ private val scoreInputTransformation = InputTransformation {
  */
 private val scoreInputsSaver = listSaver<List<ScoreInput>, String>(
     save = { inputs ->
-        inputs.flatMap { listOf(it.subjectKey, it.checked.toString(), it.mark, it.fullMark) }
+        inputs.flatMap { (val subjectKey, val checked, val mark, val fullMark) ->
+            listOf(subjectKey, checked.toString(), mark, fullMark)
+        }
     },
     restore = { flat ->
         flat.chunked(4)
@@ -509,6 +540,7 @@ private fun Subject_Card(
     onInputChange: (ScoreInput) -> Unit
 ) {
     val focusManager = LocalFocusManager.current
+    var scrollMode by rememberSaveable { mutableStateOf(false) }
 
     Card(modifier = Modifier.padding(vertical = 4.dp)) {
         Row(
@@ -531,68 +563,241 @@ private fun Subject_Card(
                 text = subject,
                 style = MaterialTheme.typography.titleLarge
             )
-            val steps = sliderSteps(input.fullMark)
-            val sliderState = remember(steps) { SliderState(steps = steps) }
-            sliderState.value = sliderValue(input.mark, input.fullMark)
-            Slider(
-                state = sliderState,
-                onValueChange = {
-                    onInputChange(input.copy(mark = snappedScore(it, input.fullMark)))
-                },
-                modifier = Modifier.align(Alignment.CenterVertically),
-                enabled = input.checked && input.fullMark.isNotEmpty()
-            )
+            if (scrollMode) {
+                Spacer(modifier = Modifier.weight(1f))
+            } else {
+                val steps = sliderSteps(input.fullMark)
+                val sliderState = remember(steps) { SliderState(steps = steps) }
+                sliderState.value = sliderValue(input.mark, input.fullMark)
+                Slider(
+                    state = sliderState,
+                    onValueChange = {
+                        onInputChange(input.copy(mark = snappedScore(it, input.fullMark)))
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .align(Alignment.CenterVertically),
+                    enabled = input.checked && input.fullMark.isNotEmpty()
+                )
+            }
+            FilledTonalIconButton(onClick = { scrollMode = !scrollMode }) {
+                Icon(
+                    imageVector = if (scrollMode) {
+                        Icons.Rounded.Keyboard
+                    } else {
+                        Icons.Rounded.SwapVert
+                    },
+                    contentDescription = stringResource(
+                        if (scrollMode) R.string.keyboard_input else R.string.scroll_input
+                    )
+                )
+            }
+        }
+        AnimatedVisibility(
+            visible = scrollMode,
+            enter = expandVertically(tween(240)) + fadeIn(tween(200)),
+            exit = shrinkVertically(tween(200)) + fadeOut(tween(160))
+        ) {
+            ScoreWheels(input = input, onInputChange = onInputChange)
         }
         Row(modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 6.dp)) {
+            AnimatedVisibility(
+                visible = !scrollMode,
+                enter = expandHorizontally(tween(240), expandFrom = Alignment.Start) +
+                        fadeIn(tween(200)),
+                exit = shrinkHorizontally(tween(200), shrinkTowards = Alignment.Start) +
+                        fadeOut(tween(160))
+            ) {
+                ScoreTextField(
+                    value = input.mark,
+                    onValueChange = { proposed ->
+                        processScoreFieldChange(input.mark, proposed)?.let {
+                            onInputChange(input.copy(mark = it))
+                        }
+                    },
+                    label = stringResource(R.string.mark),
+                    placeholder = DEFAULT_FULL_MARK,
+                    modifier = Modifier
+                        .fillMaxWidth(0.5f)
+                        .padding(horizontal = 4.dp, vertical = 6.dp),
+                    enabled = input.checked,
+                    onClear = { onInputChange(input.copy(mark = "")) },
+                    onNext = { focusManager.moveFocus(FocusDirection.Right) },
+                    isError = isMarkAboveFullMark(input.mark, input.fullMark)
+                )
+            }
             ScoreTextField(
                 value = input.fullMark,
-                onValueChange = {
-                    if (it.isEmpty() || it.matches(NUMBER_PATTERN)) {
-                        // Deleting the auto-completed ".5" must fall back to the bare dot
-                        val isRemovingDecimalFive =
-                            input.fullMark.endsWith(".5") && it.endsWith(".")
-                        val newValue = if (isRemovingDecimalFive) {
-                            it.dropLast(1)
-                        } else {
-                            processScoreInput(it)
-                        }
-                        onInputChange(input.copy(fullMark = newValue))
+                onValueChange = { proposed ->
+                    processScoreFieldChange(input.fullMark, proposed)?.let {
+                        onInputChange(input.copy(fullMark = it))
                     }
                 },
                 label = stringResource(R.string.full_mark),
                 placeholder = DEFAULT_FULL_MARK,
                 modifier = Modifier
-                    .padding(horizontal = 4.dp, vertical = 6.dp)
-                    .weight(1f),
+                    .weight(1f)
+                    .padding(horizontal = 3.dp, vertical = 6.dp),
                 enabled = input.checked,
                 onClear = { onInputChange(input.copy(fullMark = "")) },
-                onNext = { focusManager.moveFocus(FocusDirection.Right) }
-            )
-            ScoreTextField(
-                value = input.mark,
-                onValueChange = {
-                    if (it.isEmpty() || it.matches(NUMBER_PATTERN)) {
-                        val isRemovingDecimalFive = input.mark.endsWith(".5") && it.endsWith(".")
-                        val newValue = if (isRemovingDecimalFive) {
-                            it.dropLast(1)
-                        } else {
-                            processScoreInput(it)
-                        }
-                        onInputChange(input.copy(mark = newValue))
-                    }
-                },
-                label = stringResource(R.string.mark),
-                placeholder = DEFAULT_FULL_MARK,
-                modifier = Modifier
-                    .padding(horizontal = 3.dp, vertical = 6.dp)
-                    .weight(1f),
-                enabled = input.checked,
-                onClear = { onInputChange(input.copy(mark = "")) },
-                onNext = { focusManager.moveFocus(FocusDirection.Next) },
-                isError = isMarkAboveFullMark(input.mark, input.fullMark)
+                onNext = { focusManager.moveFocus(FocusDirection.Next) }
             )
         }
     }
+}
+
+/**
+ * The scrollable alternative to the mark text field: one wheel for the whole-mark part and a
+ * narrow one for the half point, so a 150-mark subject needs 151 stops instead of 301. The full
+ * mark field lives in the card's shared row, so it can take the whole width while this is hidden.
+ */
+@Composable
+private fun ScoreWheels(
+    input: ScoreInput,
+    onInputChange: (ScoreInput) -> Unit
+) {
+    val notEntered = stringResource(R.string.not_entered)
+    val integerCount = scoreIntegerCount(input.fullMark).coerceAtLeast(1)
+    val integerState = rememberScrollFieldState(
+        itemCount = integerCount,
+        index = remember(input.subjectKey) {
+            scoreIntegerPart(input.mark).coerceIn(0, integerCount - 1)
+        }
+    )
+    val fractionState = rememberScrollFieldState(
+        itemCount = 2,
+        index = remember(input.subjectKey) { scoreHalfPart(input.mark) }
+    )
+
+    val halfAllowed = scoreHalfAllowed(integerState.selectedOption, input.fullMark)
+    val currentInput by rememberUpdatedState(input)
+
+    // Commit the wheels only once they settle. Writing the mark on every page crossing makes the
+    // sync effect below race the fling with a stale value, which is what made the wheel flicker
+    LaunchedEffect(integerState, fractionState) {
+        snapshotFlow { integerState.selectedOption to fractionState.selectedOption }
+            .collectLatest { [integer, half] ->
+                snapshotFlow { integerState.isScrollInProgress || fractionState.isScrollInProgress }.first { !it }
+                val latest = currentInput
+                val pristine = latest.mark.isBlank() && integer == 0 && half == 0
+                if (pristine) return@collectLatest
+                val next = scoreValueOf(integer, half)
+                if (next != latest.mark) onInputChange(latest.copy(mark = next))
+            }
+    }
+
+    // Marks typed in the other mode, or loaded when editing, move both wheels. While a wheel is
+    // being flung the pager owns the position, so requesting a page here would fight the fling
+    LaunchedEffect(currentInput.mark, integerCount) {
+        if (integerState.isScrollInProgress) return@LaunchedEffect
+        val integer = scoreIntegerPart(currentInput.mark).coerceIn(0, integerCount - 1)
+        val half = scoreHalfPart(currentInput.mark)
+        if (integerState.selectedOption != integer) integerState.selectedOption = integer
+        if (fractionState.selectedOption != half) fractionState.selectedOption = half
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        ScrollField(
+            state = integerState,
+            contentDescription = stringResource(
+                R.string.scroll_integer_description,
+                input.fullMark.ifBlank { DEFAULT_FULL_MARK }
+            ),
+            modifier = Modifier
+                .weight(1f)
+                .height(ScrollFieldDefaults.ScrollFieldHeight),
+            enabled = input.checked && integerCount > 1,
+            fieldAccessibilityDescription = { index ->
+                if (index == 0 && input.mark.isBlank()) notEntered else index.toString()
+            },
+            flingBehavior = ScrollFieldDefaults.flingBehavior(
+                state = integerState,
+                maxFlingItems = 30
+            ),
+            field = { index, selected, enabled ->
+                ScoreWheelText(
+                    text = if (index == 0 && input.mark.isBlank()) "—" else index.toString(),
+                    selected = selected,
+                    enabled = enabled
+                )
+            }
+        )
+        Text(
+            text = ".",
+            style = MaterialTheme.typography.displaySmall,
+            color = MaterialTheme.colorScheme.outline,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
+        ScrollField(
+            state = fractionState,
+            contentDescription = stringResource(R.string.scroll_fraction_description),
+            modifier = Modifier
+                .width(72.dp)
+                .height(ScrollFieldDefaults.ScrollFieldHeight),
+            enabled = input.checked && halfAllowed,
+            fieldAccessibilityDescription = { index -> if (index == 1) "5" else "0" },
+            flingBehavior = ScrollFieldDefaults.flingBehavior(
+                state = fractionState,
+                maxFlingItems = 1
+            ),
+            field = { index, selected, enabled ->
+                val blank = input.mark.isBlank() && fractionState.selectedOption == 0
+                ScoreWheelText(
+                    text = when {
+                        blank && index == 0 -> "—"
+                        index == 1 -> "5"
+                        else -> "0"
+                    },
+                    selected = selected,
+                    enabled = enabled
+                )
+            }
+        )
+    }
+}
+
+/** One number in a [ScrollField], animated between the unselected and selected typography. */
+@Composable
+private fun ScoreWheelText(text: String, selected: Boolean, enabled: Boolean) {
+    val selection by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = ScrollFieldDefaults.selectionAnimationSpec
+    )
+    val contentColor = if (enabled) {
+        MaterialTheme.colorScheme.outline
+    } else {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+    }
+    val selectedColor = if (enabled) {
+        MaterialTheme.colorScheme.onSurface
+    } else {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+    }
+    Text(
+        text = text,
+        style = lerpTextStyle(
+            MaterialTheme.typography.displaySmall,
+            MaterialTheme.typography.displayMedium,
+            selection
+        ),
+        color = lerpColor(contentColor, selectedColor, selection)
+    )
+}
+
+/**
+ * Applies the score field rules to a proposed edit, returning `null` when the edit must be
+ * rejected. Deleting the auto-completed `.5` falls back to the bare dot so half points can be
+ * typed naturally.
+ */
+private fun processScoreFieldChange(current: String, proposed: String): String? {
+    if (proposed.isNotEmpty() && !NUMBER_PATTERN.matches(proposed)) return null
+    val isRemovingDecimalFive = current.endsWith(".5") && proposed.endsWith(".")
+    return if (isRemovingDecimalFive) proposed.dropLast(1) else processScoreInput(proposed)
 }
 
 /** Whether a typed mark cannot be saved against its full mark, e.g. `90` out of `50`. */
@@ -660,6 +865,17 @@ private fun Subject_Card_Preview() {
         input = ScoreInput(subjectKey = "physics"),
         onInputChange = {}
     )
+}
+
+@Preview(device = "id:pixel_10_pro")
+@Composable
+private fun ScoreWheels_Preview() {
+    Card(modifier = Modifier.padding(16.dp)) {
+        ScoreWheels(
+            input = ScoreInput(subjectKey = "physics", mark = "98.5"),
+            onInputChange = {}
+        )
+    }
 }
 
 @Preview(device = "id:pixel_10_pro")

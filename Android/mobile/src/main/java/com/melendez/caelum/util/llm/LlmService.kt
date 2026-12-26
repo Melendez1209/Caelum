@@ -1,6 +1,9 @@
 package com.melendez.caelum.util.llm
 
 import com.melendez.caelum.R
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withTimeout
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * The model behind the assistant. Reads the active provider configuration, then sends the
@@ -15,29 +18,45 @@ class LlmService(
     /** How many conversation turns are sent, counting from the most recent. */
     private val maxHistoryMessages = 20
 
+    /** How long the add-provider connection test may take before it is reported as a failure. */
+    private val testTimeoutMs = 30_000L
+
     suspend fun isConfigured(): Boolean {
-        val active = config.currentConfig() ?: return false
-        return active.baseUrl.isNotBlank() &&
-                active.model.isNotBlank() &&
-                active.apiKey.isNotBlank()
+        (val baseUrl, val model, val apiKey) = config.currentConfig() ?: return false
+        return baseUrl.isNotBlank() &&
+                model.isNotBlank() &&
+                apiKey.isNotBlank()
     }
 
     /** Cancels the in-flight completion, e.g. when the user presses stop. */
     fun cancelActive() = client.cancelActive()
 
+    /** The built-in web search capability of the active provider. */
+    suspend fun webSearchCapability(): WebSearchCapability {
+        val option = config.currentConfig()?.optionValue?.let(LlmProviderOption::from)
+            ?: return WebSearchCapability.NONE
+        return option.webSearchCapability()
+    }
+
     /**
-     * Sends the conversation and streams the reply through [progress]. The system prompt is only
-     * stated on the session's first request; the exam data is labelled as data and kept out of the
-     * history the student sees.
+     * Sends the conversation and streams the reply through [progress] and, when the model emits
+     * one, its thought process through [reasoningProgress]. [webSearch] enables the provider's
+     * built-in search, and its cited pages come back in [LlmResult.sources]. The system prompt is
+     * only stated on the session's first request; the exam data is labelled as data and kept out of
+     * the history the student sees.
      */
     suspend fun complete(
         history: List<LlmMessage>,
         context: String? = null,
         progress: ((String) -> Unit)? = null,
-        includeSystemPrompt: Boolean = true
+        reasoningProgress: ((String) -> Unit)? = null,
+        includeSystemPrompt: Boolean = true,
+        webSearch: WebSearchCapability = WebSearchCapability.NONE
     ): LlmResult {
-        val active = config.currentConfig() ?: return LlmResult.failure(LlmErrorKind.NOT_CONFIGURED)
-        if (active.baseUrl.isBlank() || active.model.isBlank() || active.apiKey.isBlank()) {
+        (val baseUrl, val model, val apiKey) = config.currentConfig() ?: return LlmResult.failure(
+            LlmErrorKind.NOT_CONFIGURED
+        )
+        if (baseUrl.isBlank() || model.isBlank() || apiKey.isBlank()) {
             return LlmResult.failure(LlmErrorKind.NOT_CONFIGURED)
         }
 
@@ -53,11 +72,13 @@ class LlmService(
         messages += history.takeLast(maxHistoryMessages)
 
         return client.complete(
-            active.baseUrl,
-            active.apiKey,
-            active.model,
+            baseUrl,
+            apiKey,
+            model,
             messages,
-            progress = progress
+            progress = progress,
+            reasoningProgress = reasoningProgress,
+            webSearch = webSearch
         )
     }
 
@@ -71,8 +92,10 @@ class LlmService(
         context: String? = null,
         maxTokens: Int = 700
     ): LlmResult {
-        val active = config.currentConfig() ?: return LlmResult.failure(LlmErrorKind.NOT_CONFIGURED)
-        if (active.baseUrl.isBlank() || active.model.isBlank() || active.apiKey.isBlank()) {
+        (val baseUrl, val model, val apiKey) = config.currentConfig() ?: return LlmResult.failure(
+            LlmErrorKind.NOT_CONFIGURED
+        )
+        if (baseUrl.isBlank() || model.isBlank() || apiKey.isBlank()) {
             return LlmResult.failure(LlmErrorKind.NOT_CONFIGURED)
         }
 
@@ -86,9 +109,9 @@ class LlmService(
         messages += LlmMessage.user(instruction)
 
         return client.complete(
-            active.baseUrl,
-            active.apiKey,
-            active.model,
+            baseUrl,
+            apiKey,
+            model,
             messages,
             stream = false,
             maxTokens = maxTokens
@@ -100,7 +123,9 @@ class LlmService(
         if (baseUrl.isBlank() || model.isBlank() || apiKey.isBlank()) {
             return LlmResult.failure(LlmErrorKind.NOT_CONFIGURED)
         }
-        return client.testConnection(baseUrl.trim(), apiKey.trim(), model.trim())
+        return withTestTimeout({ client.cancelActive() }) {
+            client.testConnection(baseUrl.trim(), apiKey.trim(), model.trim())
+        }
     }
 
     /** Fetches the model ids a provider exposes, for the add dialogue and the settings list. */
@@ -113,24 +138,41 @@ class LlmService(
 
     /** Asks the model for a short title; returns an empty string when it is unavailable. */
     suspend fun generateTitle(firstMessage: String): String {
-        val active = config.currentConfig() ?: return ""
-        if (active.baseUrl.isBlank() || active.model.isBlank() || active.apiKey.isBlank()) {
+        (val baseUrl, val model, val apiKey) = config.currentConfig() ?: return ""
+        if (baseUrl.isBlank() || model.isBlank() || apiKey.isBlank()) {
             return ""
         }
 
         val prompt = strings.format(R.string.llm_title_prompt, firstMessage)
-        val result = client.complete(
-            active.baseUrl,
-            active.apiKey,
-            active.model,
+        (val isSuccess, val content) = client.complete(
+            baseUrl,
+            apiKey,
+            model,
             listOf(LlmMessage.user(prompt)),
             stream = false,
             maxTokens = 48
         )
-        if (!result.isSuccess) return ""
+        if (!isSuccess) return ""
 
-        val title = result.content.trim().ifEmpty { return "" }
+        val title = content.trim().ifEmpty { return "" }
         val firstLine = title.lineSequence().first().trim()
         return firstLine.take(40)
+    }
+
+    /**
+     * Runs a connection test with a hard deadline. The provider's blocking call is cancelled on
+     * timeout, so a dead endpoint does not keep the add-provider sheet busy for minutes.
+     */
+    private suspend fun withTestTimeout(
+        onTimeout: () -> Unit,
+        block: suspend () -> LlmResult
+    ): LlmResult = try {
+        withTimeout(testTimeoutMs.milliseconds) { block() }
+    } catch (_: TimeoutCancellationException) {
+        onTimeout()
+        LlmResult.failure(
+            LlmErrorKind.NETWORK,
+            "Connection test timed out after ${testTimeoutMs / 1000} seconds"
+        )
     }
 }

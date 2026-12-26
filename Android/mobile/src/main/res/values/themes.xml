@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.Caelum" parent="Theme.Material3.Light.NoActionBar" />
+    <style name="Theme.Caelum" parent="Theme.Material3.DayNight.NoActionBar">
+        <!-- The Compose theme paints the real surface; this only covers the launch window -->
+        <item name="android:windowBackground">@color/launch_background</item>
+    </style>
 </resources>

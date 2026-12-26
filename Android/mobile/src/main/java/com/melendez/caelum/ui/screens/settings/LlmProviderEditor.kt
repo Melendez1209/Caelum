@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
@@ -43,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -122,12 +125,14 @@ fun LlmProviderEditor(onDismiss: () -> Unit) {
                 state = viewModel.baseUrlState,
                 modifier = Modifier.fillMaxWidth(),
                 lineLimits = TextFieldLineLimits.SingleLine,
-                enabled = state.option == LlmProviderOption.CUSTOM,
                 label = { Text(text = stringResource(R.string.llm_base_url)) }
             )
             Spacer(modifier = Modifier.height(8.dp))
 
-            LlmApiKeyField(state = viewModel.apiKeyState)
+            LlmApiKeyField(
+                state = viewModel.apiKeyState,
+                onDone = viewModel::testConnection
+            )
             Spacer(modifier = Modifier.height(12.dp))
 
             if (state.modelsUnavailable) {
@@ -146,64 +151,38 @@ fun LlmProviderEditor(onDismiss: () -> Unit) {
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                 }
-                Button(
-                    onClick = viewModel::testConnection,
-                    enabled = !state.isTesting && viewModel.model.isNotBlank()
+            } else if (state.models.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = stringResource(R.string.llm_models),
+                    style = MaterialTheme.typography.titleMediumEmphasized
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 240.dp)
+                        .verticalScroll(rememberScrollState())
                 ) {
-                    Text(
-                        text = stringResource(
-                            if (state.isTesting) R.string.llm_testing
-                            else R.string.llm_test_connection
-                        )
-                    )
-                }
-            } else {
-                Button(
-                    onClick = viewModel::fetchModels,
-                    enabled = !state.isLoadingModels &&
-                            viewModel.baseUrl.isNotBlank() &&
-                            viewModel.apiKey.isNotBlank()
-                ) {
-                    Text(
-                        text = stringResource(
-                            if (state.isLoadingModels) R.string.llm_testing
-                            else R.string.llm_test_connection
-                        )
-                    )
-                }
-                if (state.models.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = stringResource(R.string.llm_models),
-                        style = MaterialTheme.typography.titleMediumEmphasized
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 240.dp)
-                            .verticalScroll(rememberScrollState())
-                    ) {
-                        state.models.forEach { model ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .selectable(
-                                        selected = viewModel.model == model,
-                                        onClick = { viewModel.onModelChange(model) }
-                                    )
-                                    .padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(
+                    state.models.forEach { model ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .selectable(
                                     selected = viewModel.model == model,
                                     onClick = { viewModel.onModelChange(model) }
                                 )
-                                Text(
-                                    text = model,
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                            }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = viewModel.model == model,
+                                onClick = { viewModel.onModelChange(model) }
+                            )
+                            Text(
+                                text = model,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
                         }
                     }
                 }
@@ -220,21 +199,33 @@ fun LlmProviderEditor(onDismiss: () -> Unit) {
 
             Spacer(modifier = Modifier.height(16.dp))
             Button(
-                onClick = viewModel::save,
+                onClick = {
+                    if (state.tested) viewModel.save() else viewModel.testConnection()
+                },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = viewModel.baseUrl.isNotBlank() &&
                         viewModel.model.isNotBlank() &&
                         viewModel.apiKey.isNotBlank() &&
-                        !state.saved
+                        !state.saved &&
+                        !state.isTesting &&
+                        !state.isLoadingModels
             ) {
-                Text(text = stringResource(R.string.save))
+                Text(
+                    text = stringResource(
+                        when {
+                            state.tested -> R.string.save
+                            state.isTesting || state.isLoadingModels -> R.string.llm_testing
+                            else -> R.string.llm_test_connection
+                        }
+                    )
+                )
             }
         }
     }
 }
 
 @Composable
-private fun LlmApiKeyField(state: TextFieldState) {
+private fun LlmApiKeyField(state: TextFieldState, onDone: () -> Unit) {
     var visible by remember { mutableStateOf(false) }
     OutlinedSecureTextField(
         state = state,
@@ -242,6 +233,11 @@ private fun LlmApiKeyField(state: TextFieldState) {
         label = { Text(text = stringResource(R.string.llm_api_key_hint)) },
         textObfuscationMode = if (visible) TextObfuscationMode.Visible
         else TextObfuscationMode.System,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        onKeyboardAction = KeyboardActionHandler { performDefaultAction ->
+            onDone()
+            performDefaultAction()
+        },
         trailingIcon = {
             IconButton(onClick = { visible = !visible }) {
                 Icon(

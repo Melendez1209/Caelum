@@ -44,6 +44,11 @@
     <string name="discard">放弃</string>
     <string name="no_mark_entered">尚未录入任何分数，无法保存。</string>
     <string name="mark_exceeds_full">分数不可超过满分。</string>
+    <string name="scroll_input">滚轮输入</string>
+    <string name="keyboard_input">键盘输入</string>
+    <string name="not_entered">未录入</string>
+    <string name="scroll_integer_description">分数的整数部分，从 0 到 %1$s</string>
+    <string name="scroll_fraction_description">分数的小数部分，0 或 5</string>
     <string name="delete_exam_message">该场考试及其所有分数将被永久删除。</string>
     <string name="no_search_result">没有符合条件的考试</string>
     <string name="history_average">历史平均</string>
@@ -58,8 +63,8 @@
     <string name="compact">紧凑</string>
     <string name="standard">标准</string>
     <string name="list">列表</string>
-    <string name="expanded">Expanded</string>
-    <string name="collapsed">Collapsed</string>
+    <string name="expanded">已展开</string>
+    <string name="collapsed">已折叠</string>
     <string name="sample">示例</string>
     <string name="multiselect_mode">多选模式</string>
 
@@ -85,6 +90,14 @@
     <string name="share_image_saving">正在生成图片…</string>
     <string name="share_image_failed">图片生成失败</string>
     <string name="share_via">通过以下方式分享</string>
+    <string name="share_label_score_share">成绩分享</string>
+    <string name="share_label_exam">考试</string>
+    <string name="share_label_date">日期</string>
+    <string name="share_label_total">总分</string>
+    <string name="share_label_rank">排名</string>
+    <string name="share_label_vs_history">对比历史</string>
+    <string name="share_label_subjects">科目</string>
+    <string name="share_label_shared_from">来自 %1$s 分享</string>
 
     <!-- Account and sign-in -->
     <string name="sign_to">登录您的 澄迹 账号</string>
@@ -96,6 +109,14 @@
     <string name="email">邮箱</string>
     <string name="email_hint">请输入您的邮箱</string>
     <string name="password_hint">请输入您的密码</string>
+    <string name="confirm_password">确认密码</string>
+    <string name="password_mismatch">两次输入的密码不一致</string>
+    <string name="signin_email_password_empty">邮箱和密码不能为空</string>
+    <string name="signin_login_failed">登录失败，请稍后重试</string>
+    <string name="signin_registration_failed">注册失败，请稍后重试</string>
+    <string name="signin_google_failed">Google 登录失败，请稍后重试</string>
+    <string name="signin_no_google_account">此设备上没有可用的 Google 账号</string>
+    <string name="signin_github_failed">GitHub 登录失败，请稍后重试</string>
     <string name="forgot_password">忘记密码？</string>
     <string name="no_account">还没有账号？</string>
     <string name="has_account">已有账号？</string>
@@ -103,7 +124,6 @@
     <string name="google_sign_in">使用谷歌账号登录</string>
     <string name="github_sign_in">使用 GitHub 账号登录</string>
     <string name="email_sign_in">使用邮箱登录</string>
-    <string name="register_with_email">使用邮箱注册</string>
 
     <!-- Settings -->
     <string name="follow_system">跟随系统</string>
@@ -162,16 +182,23 @@
     <string name="user_type">用户类型</string>
     <string name="region">地区</string>
     <string name="subjects">学科</string>
+    <string name="settings_chat_notifications">先知回答通知</string>
+    <string name="settings_chat_notifications_desc">不在对话页时，回答完成或中断会通知你</string>
+    <string name="settings_notifications">通知</string>
+    <string name="settings_push_notifications">推送通知</string>
+    <string name="settings_push_notifications_desc">接收考试提醒和应用公告</string>
 
     <!-- Privacy -->
     <string name="privacy_settings">隐私</string>
-    <string name="privacy_settings_desc">生物识别锁定、防截屏与分享验证</string>
+    <string name="privacy_settings_desc">生物识别锁定、防截屏、分享验证与崩溃报告</string>
     <string name="privacy_biometric">生物识别锁定</string>
     <string name="privacy_biometric_desc">选择需要验证的页面</string>
     <string name="privacy_biometric_enable">启用生物识别锁定</string>
     <string name="privacy_lock_timeout">自动锁定时间</string>
     <string name="privacy_lock_timeout_desc">应用在后台停留超过所选时间后需要重新验证</string>
-    <string name="privacy_timeout_minutes">%1$d 分钟</string>
+    <plurals name="privacy_timeout_minutes">
+        <item quantity="other">%1$d 分钟</item>
+    </plurals>
     <plurals name="privacy_timeout_hours"><item quantity="other">%1$d 小时</item></plurals>
     <string name="privacy_pages">受保护页面</string>
     <string name="privacy_page_detail">考试详情</string>
@@ -187,6 +214,8 @@
     <string name="privacy_verify_subtitle">确认是您本人后继续</string>
     <string name="privacy_verify_action">验证</string>
     <string name="privacy_verify_cancel">取消</string>
+    <string name="privacy_crash_reporting">崩溃报告</string>
+    <string name="privacy_crash_reporting_desc">发送崩溃报告以帮助修复问题，包含堆栈信息、设备和应用版本，但不包含成绩、聊天记录或账号信息。</string>
 
     <!-- Onboarding -->
     <string name="onboarding_welcome">欢迎使用 Caelum</string>
@@ -242,7 +271,6 @@
     <string name="llm_provider_deepseek">DeepSeek</string>
     <string name="llm_provider_mimo">小米 MiMo</string>
     <string name="llm_provider_kimi">Kimi</string>
-    <string name="llm_provider_custom">自定义</string>
     <string name="llm_base_url">API 接口地址</string>
     <string name="llm_model">模型名称</string>
     <string name="llm_api_key_hint">粘贴你的 API 密钥</string>
@@ -257,8 +285,21 @@
     <string name="llm_delete_session">删除对话</string>
     <string name="llm_session_title_hint">对话标题</string>
     <string name="llm_no_sessions">暂无对话</string>
+    <plurals name="llm_unread_sessions">
+        <item quantity="other">%1$d 个未读对话</item>
+    </plurals>
     <string name="llm_stop">停止生成</string>
     <string name="llm_ask_hint">询问你的考试成绩…</string>
+    <string name="llm_thought_process">思考过程</string>
+    <string name="llm_thought_process_icon_desc">模型思考过程</string>
+    <string name="llm_thinking">思考中…</string>
+    <string name="llm_expand_thinking">展开思考过程</string>
+    <string name="llm_collapse_thinking">收起思考过程</string>
+    <string name="llm_search_toggle">联网搜索</string>
+    <string name="llm_search_supported">联网搜索：支持</string>
+    <string name="llm_search_unsupported">联网搜索：不支持</string>
+    <string name="llm_sources">引用来源</string>
+    <string name="llm_open_source">打开网页</string>
     <string name="llm_privacy_note">你的消息和考试数据将发送给所选的模型提供商。</string>
     <string name="llm_error_not_configured">助手尚未配置</string>
     <string name="llm_error_network">网络错误，请检查网络连接后重试。</string>
@@ -278,6 +319,17 @@
     <string name="llm_delete_provider_confirm">删除 %1$s？其 API 密钥将从本机移除。</string>
     <string name="llm_intro_title">启用 AI 助手</string>
     <string name="llm_intro_desc">先知可以分析你的考试并解答问题。添加模型提供商和 API 密钥即可开始，也可以稍后在设置中再添加。</string>
+    <string name="llm_notification_channel_name">先知回答</string>
+    <string name="push_channel_name">更新与提醒</string>
+    <string name="push_channel_description">考试提醒和应用公告</string>
+    <string name="push_title_exam">考试提醒</string>
+    <string name="push_title_announcement">应用公告</string>
+    <string name="push_title_generic">澄迹</string>
+    <string name="llm_notification_reply_ready">回答已完成</string>
+    <string name="llm_notification_stopped">回答已停止</string>
+    <string name="llm_notification_failed">回答失败</string>
+    <string name="llm_progress_channel_name">先知回答中</string>
+    <string name="llm_progress_text">正在生成回答…</string>
 
     <!-- AI summary cards -->
     <string name="ai_summary_overview_title">整体学情</string>

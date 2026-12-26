@@ -5,6 +5,9 @@ import com.melendez.caelum.data.AppDatabase
 import com.melendez.caelum.data.dao.ChatDao
 import com.melendez.caelum.data.entity.ChatMessage
 import com.melendez.caelum.data.entity.ChatSession
+import com.melendez.caelum.util.llm.SearchSource
+import com.melendez.caelum.util.llm.decodeSources
+import com.melendez.caelum.util.llm.encodeSources
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -16,6 +19,9 @@ class ChatRepository(private val database: AppDatabase) {
     private val chatDao: ChatDao = database.chatDao()
 
     val sessions: Flow<List<ChatSession>> = chatDao.getSessions()
+
+    /** How many conversations hold a reply that finished while they were not on screen. */
+    val unreadSessionCount: Flow<Int> = chatDao.observeUnreadSessionCount()
 
     /** Sessions whose title contains [query]. */
     fun searchSessions(query: String): Flow<List<ChatSession>> = chatDao.searchSessions(query)
@@ -35,6 +41,12 @@ class ChatRepository(private val database: AppDatabase) {
     suspend fun touchSession(sessionId: Long) =
         chatDao.touchSession(sessionId, System.currentTimeMillis())
 
+    /** Marks a conversation as holding a reply the student has not read yet. */
+    suspend fun markSessionUnread(sessionId: Long) = chatDao.markUnread(sessionId)
+
+    /** Clears the unread marker once the student opens the conversation. */
+    suspend fun markSessionRead(sessionId: Long) = chatDao.markRead(sessionId)
+
     suspend fun deleteSession(sessionId: Long) {
         database.withTransaction {
             chatDao.deleteMessages(sessionId)
@@ -42,8 +54,24 @@ class ChatRepository(private val database: AppDatabase) {
         }
     }
 
-    suspend fun addMessage(sessionId: Long, role: String, content: String): Long =
-        chatDao.insertMessage(ChatMessage(sessionId = sessionId, role = role, content = content))
+    suspend fun addMessage(
+        sessionId: Long,
+        role: String,
+        content: String,
+        reasoning: String = "",
+        sources: List<SearchSource> = emptyList()
+    ): Long = chatDao.insertMessage(
+        ChatMessage(
+            sessionId = sessionId,
+            role = role,
+            content = content,
+            reasoning = reasoning,
+            sources = sources.encodeSources()
+        )
+    )
+
+    /** The cited web pages stored with a message, empty for plain replies. */
+    fun sourcesOf(message: ChatMessage): List<SearchSource> = message.sources.decodeSources()
 
     suspend fun getMessagesSync(sessionId: Long): List<ChatMessage> =
         chatDao.getMessagesSync(sessionId)

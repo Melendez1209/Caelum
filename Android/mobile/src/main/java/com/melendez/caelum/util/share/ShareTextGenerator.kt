@@ -23,50 +23,62 @@ object ShareTextGenerator {
         examWithScores: ExamWithScores,
         allExams: List<ExamWithTotal>,
         subjectStats: List<SubjectStat>,
-        subjectNameResolver: (String) -> String
+        subjectNameResolver: (String) -> String,
+        labels: ShareLabels
     ): String {
-        val exam = examWithScores.exam
+        (val id, val name, val startDate, val endDate) = examWithScores.exam
         val scores = examWithScores.scores
         val totalMark = totalMark(scores)
         val totalFullMark = totalFullMark(scores)
         val pct = percentage(totalMark, totalFullMark)
-        val rank = rankOf(exam.id, allExams)
+        val rank = rankOf(id, allExams)
         val examCount = allExams.size
 
-        val dateRange = formatDateRange(exam.startDate, exam.endDate)
+        val dateRange = formatDateRange(startDate, endDate)
 
         val sb = StringBuilder()
-        sb.appendLine("Caelum | Score Share")
+        sb.appendLine("${labels.appName} | ${labels.scoreShare}")
         sb.appendLine()
-        sb.appendLine("Exam: ${exam.name}")
-        sb.appendLine("Date: $dateRange")
+        sb.appendLine("${labels.exam}: $name")
+        sb.appendLine("${labels.date}: $dateRange")
         sb.appendLine()
         sb.appendLine("━━━━━━━━━━━━━━━━━━")
         sb.appendLine(
-            "Total: ${formatScore(totalMark)} / ${formatScore(totalFullMark)} (${
+            "${labels.total}: ${formatScore(totalMark)} / ${formatScore(totalFullMark)} (${
                 "%.1f".format(pct)
             }%)"
         )
-        sb.appendLine("Rank: $rank / $examCount")
+        sb.appendLine("${labels.rank}: $rank / $examCount")
 
         // Historical comparison
         val historicalAvg = allExams
-            .filter { it.exam.id != exam.id }
-            .map { percentage(it.totalMark, it.totalFullMark) }
+            .filter { it.exam.id != id }
+            .map { (val totalMark1 = totalMark, val totalFullMark1 = totalFullMark) ->
+                percentage(
+                    mark = totalMark1,
+                    fullMark = totalFullMark1
+                )
+            }
             .takeIf { it.isNotEmpty() }
             ?.average()
             ?.toFloat()
         if (historicalAvg != null) {
             val delta = pct - historicalAvg
             val sign = if (delta >= 0) "+" else ""
-            sb.appendLine("vs History: ${"%.1f".format(historicalAvg)}% ($sign${"%.1f".format(delta)})")
+            sb.appendLine(
+                "${labels.vsHistory}: ${"%.1f".format(historicalAvg)}% ($sign${
+                    "%.1f".format(
+                        delta
+                    )
+                })"
+            )
         }
 
         sb.appendLine("━━━━━━━━━━━━━━━━━━")
         sb.appendLine()
-        sb.appendLine("Subjects:")
+        sb.appendLine("${labels.subjects}:")
 
-        for ((_, _, subjectKey, mark, fullMark) in scores) {
+        for ((id, examId, subjectKey, mark, fullMark) in scores) {
             val subjectName = subjectNameResolver(subjectKey)
             val subjectPct = percentage(mark, fullMark)
             val stat = subjectStats.firstOrNull { it.subjectKey == subjectKey }
@@ -86,7 +98,7 @@ object ShareTextGenerator {
 
         sb.appendLine()
         sb.appendLine("━━━━━━━━━━━━━━━━━━")
-        sb.appendLine("Shared from Caelum")
+        sb.appendLine(labels.sharedFrom)
 
         return sb.toString()
     }

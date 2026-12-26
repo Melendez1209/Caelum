@@ -1,17 +1,16 @@
 plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.plugin.compose")
-    id("com.google.devtools.ksp")
-    id("org.jetbrains.kotlin.plugin.serialization") version "2.5.0"
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.google.services)
+    alias(libs.plugins.firebase.crashlytics)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.kotlin.serialization)
 }
+
 android {
     namespace = "com.melendez.caelum"
-    compileSdk {
-        version = beta(38) {
-            minorApiLevel = 0
-            betaVersion = 1
-        }
-    }
+    compileSdk = 37
+    compileSdkMinor = 2
 
     defaultConfig {
         applicationId = "com.melendez.caelum"
@@ -58,9 +57,13 @@ kotlin {
     jvmToolchain(17)
 }
 
+ksp {
+    // Room writes one JSON file per schema version here; commit them so migrations can be tested
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
 
-    implementation(libs.androidx.compose.animation)
     implementation(libs.core.ktx)
     implementation(libs.coil.compose)
     implementation(libs.okhttp)
@@ -71,10 +74,15 @@ dependencies {
     implementation(libs.material.icons.extended)
     implementation(libs.material)
 
+    implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth.ktx)
+    implementation(libs.firebase.crashlytics)
+    implementation(libs.firebase.appcheck)
+    implementation(libs.firebase.appcheck.playintegrity)
     implementation(libs.firebase.messaging.ktx)
-    implementation(libs.play.services.auth)
-    implementation(libs.play.services.ads)
+    implementation(libs.credentials)
+    implementation(libs.credentials.play.services.auth)
+    implementation(libs.googleid)
 
     implementation(libs.activity.ktx)
     implementation(libs.activity.compose)
@@ -92,8 +100,6 @@ dependencies {
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
 
-    implementation(libs.accompanist.pager.indicators)
-
     implementation(libs.vico.compose)
     implementation(libs.vico.compose.m3)
 
@@ -106,19 +112,11 @@ dependencies {
     implementation(libs.material3.window.size.class1)
 
     debugImplementation(libs.ui.tooling)
+    debugImplementation(libs.firebase.appcheck.debug)
 
     testImplementation(libs.junit)
     testImplementation(libs.mockito.core)
-}
 
-// Firebase is not wired up yet: the Google services plugin is only applied when a
-// google-services.json matching this application id is present, so a clean checkout builds without
-// one. Keep the literal in step with the applicationId in defaultConfig.
-val googleServicesFile = file("google-services.json")
-val configuredPackage = Regex("\"package_name\"\\s*:\\s*\"([^\"]+)\"")
-    .find(googleServicesFile.takeIf { it.isFile }?.readText() ?: "")
-    ?.groupValues
-    ?.get(1)
-if (configuredPackage == "com.melendez.caelum") {
-    apply(plugin = "com.google.gms.google-services")
+    androidTestImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.test.runner)
 }

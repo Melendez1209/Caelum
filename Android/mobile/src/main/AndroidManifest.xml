@@ -4,6 +4,8 @@
 
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"
+        tools:ignore="ForegroundServicesPolicy" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
@@ -21,10 +23,6 @@
         android:theme="@style/Theme.Caelum"
         tools:targetApi="tiramisu">
 
-        <meta-data
-            android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3940256099942544~3347511713" />
-
         <activity
             android:name=".MainActivity"
             android:enableOnBackInvokedCallback="true"
@@ -38,16 +36,22 @@
         </activity>
 
         <service
-            android:name=".util.CaelumFirebaseMessagingService"
+            android:name=".util.notification.CaelumFirebaseMessagingService"
             android:exported="false">
             <intent-filter>
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
             </intent-filter>
         </service>
 
+        <!-- Keeps the process alive while an assistant reply is generated in the background -->
+        <service
+            android:name=".util.notification.ChatKeepAliveService"
+            android:exported="false"
+            android:foregroundServiceType="shortService" />
+
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="fcm_default_channel" />
+            android:value="@string/push_channel_id" />
 
         <service
             android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"

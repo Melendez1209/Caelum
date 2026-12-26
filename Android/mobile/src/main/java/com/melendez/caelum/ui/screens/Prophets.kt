@@ -1,10 +1,14 @@
 package com.melendez.caelum.ui.screens
 
 import android.app.Application
+import android.content.Intent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,16 +33,22 @@ import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AddComment
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Forum
-import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -55,32 +65,40 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.melendez.caelum.R
 import com.melendez.caelum.ui.components.Haptics.confirm
 import com.melendez.caelum.ui.components.Haptics.reject
 import com.melendez.caelum.ui.components.Haptics.tap
+import com.melendez.caelum.ui.components.appMarkdownTypography
 import com.melendez.caelum.ui.components.rememberEnabledHaptics
 import com.melendez.caelum.ui.navigation.Navigator
 import com.melendez.caelum.ui.viewmodel.prophets.ChatMessageUi
 import com.melendez.caelum.ui.viewmodel.prophets.ChatSessionUi
 import com.melendez.caelum.ui.viewmodel.prophets.ProphetsViewModel
+import com.melendez.caelum.util.llm.SearchSource
 import com.mikepenz.markdown.m3.Markdown
 
 @Composable
 fun Prophets(
     navigator: Navigator,
     examId: Long = 0L,
+    sessionId: Long = 0L,
     onBack: () -> Unit = { navigator.goBack() },
     contentPadding: PaddingValues = PaddingValues(),
     showBackButton: Boolean = true
@@ -93,6 +111,17 @@ fun Prophets(
     }
     val viewModel: ProphetsViewModel = viewModel(factory = factory)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    // The reply notification is only posted when the chat is not on screen. The token lets the
+    // inner tab and the outer route coexist during a transition without clearing each other.
+    val visibilityToken = remember { Any() }
+    LifecycleResumeEffect(visibilityToken) {
+        viewModel.setScreenVisible(visibilityToken, true)
+        onPauseOrDispose { viewModel.setScreenVisible(visibilityToken, false) }
+    }
+    LaunchedEffect(sessionId) {
+        if (sessionId != 0L) viewModel.openSession(sessionId)
+    }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
@@ -117,9 +146,9 @@ fun Prophets(
             listState.scrollToItem(bottomAnchorIndex())
         }
     }
-    // Follow the tail on every streaming delta. scrollToItem is instant, so a new token cannot
-    // cancel the scroll the way an animation would.
-    LaunchedEffect(uiState.streamingText) {
+    // Follow the tail on every streaming delta, thought or answer. scrollToItem is instant, so a
+    // new token cannot cancel the scroll the way an animation would.
+    LaunchedEffect(uiState.streamingText, uiState.streamingReasoning) {
         if (uiState.isGenerating && uiState.messages.isNotEmpty()) {
             listState.scrollToItem(bottomAnchorIndex())
         }
@@ -228,9 +257,12 @@ fun Prophets(
             ChatInputBar(
                 draftState = viewModel.draftState,
                 isGenerating = uiState.isGenerating,
+                searchEnabled = uiState.searchEnabled,
+                searchSupported = uiState.searchSupported,
                 haptics = haptics,
                 onSend = viewModel::send,
-                onStop = viewModel::stop
+                onStop = viewModel::stop,
+                onSearchToggle = viewModel::setSearchEnabled
             )
         }
     }
@@ -281,44 +313,168 @@ private fun ChatBubble(message: ChatMessageUi) {
         )
     }
 
+    val hasReasoning = !isUser && message.reasoning.isNotBlank()
+    // The answer row is hidden while a thought-only reply is still streaming, so the bubble does
+    // not show both a spinner and the thought process at once.
+    val showAnswerRow = message.content.isNotBlank() || (message.isStreaming && !hasReasoning)
+
     BoxWithConstraints(
         modifier = Modifier.fillMaxWidth(),
         contentAlignment = if (isUser) Alignment.CenterEnd else Alignment.CenterStart
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .widthIn(max = maxWidth * 0.88f)
                 .background(containerColor, bubbleShape)
                 .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
-            if (message.isStreaming && message.content.isBlank()) {
-                // The reply has not started emitting text yet, so the bubble shows the shape-morphing
-                // loading indicator instead of an empty container
-                LoadingIndicator(modifier = Modifier.size(24.dp))
-            } else if (!isUser) {
-                Icon(
-                    imageVector = Icons.Rounded.Person,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(20.dp)
-                        .padding(end = 6.dp),
-                    tint = contentColor
+            if (hasReasoning) {
+                ReasoningSection(
+                    reasoning = message.reasoning,
+                    isStreaming = message.isStreaming
                 )
             }
-            // SelectionContainer makes the bubble's text long-press selectable and copyable.
-            SelectionContainer {
-                if (isUser || message.isStreaming) {
-                    Text(text = message.content, color = contentColor)
-                } else {
-                    val cached = message.markdownState
-                    if (cached != null) {
-                        // Reuse the pre-parsed AST so scrolling the row off-screen and back does not
-                        // reparse the Markdown and stutter the list.
-                        Markdown(state = cached, modifier = Modifier)
-                    } else {
-                        Markdown(content = message.content, modifier = Modifier)
+            if (showAnswerRow) {
+                if (hasReasoning) Spacer(modifier = Modifier.height(8.dp))
+                Row {
+                    if (message.isStreaming && message.content.isBlank()) {
+                        // The reply has not started emitting text yet, so the bubble shows the
+                        // shape-morphing loading indicator instead of an empty container
+                        LoadingIndicator(modifier = Modifier.size(24.dp))
+                    }
+                    // SelectionContainer makes the bubble's text long-press selectable and copyable.
+                    if (message.content.isNotBlank()) {
+                        SelectionContainer {
+                            val cached = message.markdownState
+                            if (isUser || message.isStreaming) {
+                                Text(text = message.content, color = contentColor)
+                            } else if (cached != null) {
+                                // Reuse the pre-parsed AST so scrolling the row off-screen and back
+                                // does not reparse the Markdown and stutter the list.
+                                Markdown(
+                                    state = cached,
+                                    typography = appMarkdownTypography(),
+                                    modifier = Modifier
+                                )
+                            } else {
+                                Markdown(
+                                    content = message.content,
+                                    typography = appMarkdownTypography(),
+                                    modifier = Modifier
+                                )
+                            }
+                        }
                     }
                 }
+            }
+            if (message.sources.isNotEmpty()) {
+                if (showAnswerRow) Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.llm_sources),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    message.sources.forEach { source ->
+                        SourceChip(source)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** One cited page, labelled with the number the answer used for it. */
+@Composable
+private fun SourceChip(source: SearchSource) {
+    val context = LocalContext.current
+    AssistChip(
+        onClick = {
+            runCatching {
+                context.startActivity(Intent(Intent.ACTION_VIEW, source.url.toUri()))
+            }.getOrElse { }
+        },
+        modifier = Modifier.widthIn(max = 220.dp),
+        label = {
+            Text(
+                text = "[${source.index}] ${source.title.ifBlank { source.url }}",
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        leadingIcon = {
+            Icon(
+                imageVector = Icons.Rounded.Link,
+                contentDescription = stringResource(R.string.llm_open_source),
+                modifier = Modifier.size(16.dp)
+            )
+        }
+    )
+}
+
+/**
+ * The collapsible thought process of an assistant reply. Collapsed by default so the answer stays
+ * the focus; tapping the header reveals the raw reasoning, which is kept as plain selectable text
+ * because it is a chain of thought rather than formatted prose.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ReasoningSection(reasoning: String, isStreaming: Boolean) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val haptics = rememberEnabledHaptics()
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable {
+                haptics?.tap()
+                expanded = !expanded
+            }
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Rounded.Psychology,
+                contentDescription = stringResource(R.string.llm_thought_process_icon_desc),
+                modifier = Modifier.size(16.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = stringResource(
+                    if (isStreaming) R.string.llm_thinking else R.string.llm_thought_process
+                ),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (isStreaming) {
+                LoadingIndicator(modifier = Modifier.size(14.dp))
+            }
+            Icon(
+                imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                contentDescription = stringResource(
+                    if (expanded) {
+                        R.string.llm_collapse_thinking
+                    } else {
+                        R.string.llm_expand_thinking
+                    }
+                ),
+                modifier = Modifier.size(18.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        AnimatedVisibility(visible = expanded) {
+            SelectionContainer {
+                Text(
+                    text = reasoning,
+                    modifier = Modifier.padding(top = 6.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
             }
         }
     }
@@ -328,9 +484,12 @@ private fun ChatBubble(message: ChatMessageUi) {
 private fun ChatInputBar(
     draftState: TextFieldState,
     isGenerating: Boolean,
+    searchEnabled: Boolean,
+    searchSupported: Boolean,
     haptics: HapticFeedback?,
     onSend: () -> Unit,
-    onStop: () -> Unit
+    onStop: () -> Unit,
+    onSearchToggle: (Boolean) -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -346,7 +505,25 @@ private fun ChatInputBar(
             lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 4),
             enabled = !isGenerating
         )
-        Spacer(modifier = Modifier.width(8.dp))
+        IconToggleButton(
+            checked = searchEnabled,
+            onCheckedChange = {
+                haptics?.tap()
+                onSearchToggle(it)
+            },
+            enabled = searchSupported && !isGenerating
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Public,
+                contentDescription = stringResource(R.string.llm_search_toggle),
+                tint = if (searchEnabled) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            )
+        }
+        Spacer(modifier = Modifier.width(4.dp))
         FilledIconButton(
             onClick = {
                 if (isGenerating) {

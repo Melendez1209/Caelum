@@ -63,7 +63,9 @@ private fun Credits_Content(modifier: Modifier = Modifier) {
     val dependencies = listOf(
         // AndroidX dependencies
         Dependency("AndroidX Core", Apache, "https://github.com/androidx/androidx"),
+        Dependency("Biometric", Apache, "https://github.com/androidx/androidx"),
         Dependency("Coil Compose", Apache, "https://github.com/coil-kt/coil"),
+        Dependency("Credentials", Apache, "https://github.com/androidx/androidx"),
         Dependency(
             "Material Icons Extended",
             Apache,
@@ -74,6 +76,7 @@ private fun Credits_Content(modifier: Modifier = Modifier) {
             Apache,
             "https://github.com/androidx/androidx"
         ),
+        Dependency("Security Crypto", Apache, "https://github.com/androidx/androidx"),
 
         // Firebase
         Dependency(
@@ -97,9 +100,14 @@ private fun Credits_Content(modifier: Modifier = Modifier) {
             "https://github.com/firebase/firebase-android-sdk"
         ),
         Dependency(
-            "Google Play Services Ads",
+            "Firebase App Check",
             Apache,
-            "https://mvnrepository.com/artifact/com.google.android.gms/play-services-ads"
+            "https://github.com/firebase/firebase-android-sdk"
+        ),
+        Dependency(
+            "Google ID",
+            Apache,
+            "https://developer.android.com/identity/sign-in/credential-manager-siwg"
         ),
 
         // Lifecycle
@@ -163,10 +171,38 @@ private fun Credits_Content(modifier: Modifier = Modifier) {
             Apache,
             "https://github.com/androidx/androidx"
         ),
-
-        // Accompanist
         Dependency(
-            "Accompanist Pager Indicators",
+            "Material Components",
+            Apache,
+            "https://github.com/material-components/material-components-android"
+        ),
+        Dependency(
+            "Material Color Utilities (bundled HCT)",
+            Apache,
+            "https://github.com/material-foundation/material-color-utilities"
+        ),
+
+        // Third-party
+        Dependency("OkHttp", Apache, "https://github.com/square/okhttp"),
+        Dependency(
+            "kotlinx.serialization",
+            Apache,
+            "https://github.com/Kotlin/kotlinx.serialization"
+        ),
+        Dependency(
+            "Vico",
+            Apache,
+            "https://github.com/patrykandpatrick/vico"
+        ),
+        Dependency(
+            "Multiplatform Markdown Renderer",
+            Apache,
+            "https://github.com/mikepenz/multiplatform-markdown-renderer"
+        ),
+
+        // Accompanist, forked into ui/components/PagerIndicator.kt
+        Dependency(
+            "Accompanist Pager Indicators (forked)",
             Apache,
             "https://github.com/google/accompanist"
         )
@@ -192,12 +228,12 @@ private fun Credits_Content(modifier: Modifier = Modifier) {
             }
 
         }
-        items(dependencies) { dependency ->
+        items(dependencies) { (val title, val license, val url) ->
             CreditItem(
-                title = dependency.title,
-                license = dependency.license
+                title = title,
+                license = license
             ) {
-                openUrl(dependency.url, context)
+                openUrl(url, context)
             }
         }
     }

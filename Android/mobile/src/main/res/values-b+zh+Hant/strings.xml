@@ -44,6 +44,11 @@
     <string name="discard">放棄</string>
     <string name="no_mark_entered">尚未錄入任何分數，無法儲存。</string>
     <string name="mark_exceeds_full">分數不可超過滿分。</string>
+    <string name="scroll_input">滾輪輸入</string>
+    <string name="keyboard_input">鍵盤輸入</string>
+    <string name="not_entered">未輸入</string>
+    <string name="scroll_integer_description">分數的整數部分，從 0 到 %1$s</string>
+    <string name="scroll_fraction_description">分數的小數部分，0 或 5</string>
     <string name="delete_exam_message">該場考試及其所有分數將被永久刪除。</string>
     <string name="no_search_result">沒有符合的考試</string>
     <string name="history_average">歷史平均</string>
@@ -58,8 +63,8 @@
     <string name="compact">緊湊</string>
     <string name="standard">標準</string>
     <string name="list">清單</string>
-    <string name="expanded">Expanded</string>
-    <string name="collapsed">Collapsed</string>
+    <string name="expanded">已展開</string>
+    <string name="collapsed">已收合</string>
     <string name="sample">示例</string>
     <string name="multiselect_mode">多選模式</string>
 
@@ -85,6 +90,14 @@
     <string name="share_image_saving">正在生成圖片…</string>
     <string name="share_image_failed">圖片生成失敗</string>
     <string name="share_via">透過以下方式分享</string>
+    <string name="share_label_score_share">成績分享</string>
+    <string name="share_label_exam">考試</string>
+    <string name="share_label_date">日期</string>
+    <string name="share_label_total">總分</string>
+    <string name="share_label_rank">排名</string>
+    <string name="share_label_vs_history">對比歷史</string>
+    <string name="share_label_subjects">科目</string>
+    <string name="share_label_shared_from">來自 %1$s 分享</string>
 
     <!-- Account and sign-in -->
     <string name="sign_to">登錄您的 澄跡 帳號</string>
@@ -96,6 +109,14 @@
     <string name="email">郵箱</string>
     <string name="email_hint">請輸入您的郵箱</string>
     <string name="password_hint">請輸入您的密碼</string>
+    <string name="confirm_password">確認密碼</string>
+    <string name="password_mismatch">兩次輸入的密碼不一致</string>
+    <string name="signin_email_password_empty">電子郵件和密碼不能為空</string>
+    <string name="signin_login_failed">登入失敗，請稍後再試</string>
+    <string name="signin_registration_failed">註冊失敗，請稍後再試</string>
+    <string name="signin_google_failed">Google 登入失敗，請稍後再試</string>
+    <string name="signin_no_google_account">此裝置上沒有可用的 Google 帳號</string>
+    <string name="signin_github_failed">GitHub 登入失敗，請稍後再試</string>
     <string name="forgot_password">忘記密碼？</string>
     <string name="no_account">未有賬號？</string>
     <string name="has_account">已有賬號？</string>
@@ -103,7 +124,6 @@
     <string name="google_sign_in">使用 Google 賬號登錄</string>
     <string name="github_sign_in">使用 GitHub 帳號登入</string>
     <string name="email_sign_in">使用郵箱登錄</string>
-    <string name="register_with_email">使用郵箱註冊</string>
 
     <!-- Settings -->
     <string name="follow_system">跟隨系統</string>
@@ -162,17 +182,26 @@
     <string name="user_type">用戶類型</string>
     <string name="region">地區</string>
     <string name="subjects">學科</string>
+    <string name="settings_chat_notifications">先知回答通知</string>
+    <string name="settings_chat_notifications_desc">不在對話頁時，回答完成或中斷會通知你</string>
+    <string name="settings_notifications">通知</string>
+    <string name="settings_push_notifications">推送通知</string>
+    <string name="settings_push_notifications_desc">接收考試提醒和應用公告</string>
 
     <!-- Privacy -->
     <string name="privacy_settings">隱私</string>
-    <string name="privacy_settings_desc">生物辨識鎖定、防截圖與分享驗證</string>
+    <string name="privacy_settings_desc">生物辨識鎖定、防截圖、分享驗證與當機回報</string>
     <string name="privacy_biometric">生物辨識鎖定</string>
     <string name="privacy_biometric_desc">選擇需要驗證的頁面</string>
     <string name="privacy_biometric_enable">啟用生物辨識鎖定</string>
     <string name="privacy_lock_timeout">自動鎖定時間</string>
     <string name="privacy_lock_timeout_desc">應用程式在後台停留超過所選時間後需要重新驗證</string>
-    <string name="privacy_timeout_minutes">%1$d 分鐘</string>
-    <plurals name="privacy_timeout_hours"><item quantity="other">%1$d 小時</item></plurals>
+    <plurals name="privacy_timeout_minutes">
+        <item quantity="other">%1$d 分鐘</item>
+    </plurals>
+    <plurals name="privacy_timeout_hours">
+        <item quantity="other">%1$d 小時</item>
+    </plurals>
     <string name="privacy_pages">受保護頁面</string>
     <string name="privacy_page_detail">考試詳情</string>
     <string name="privacy_page_history">歷史記錄</string>
@@ -187,6 +216,8 @@
     <string name="privacy_verify_subtitle">確認是您本人後繼續</string>
     <string name="privacy_verify_action">驗證</string>
     <string name="privacy_verify_cancel">取消</string>
+    <string name="privacy_crash_reporting">當機回報</string>
+    <string name="privacy_crash_reporting_desc">傳送當機報告以協助修正問題，包含堆疊追蹤、裝置與應用程式版本，但不包含成績、聊天記錄或帳號資料。</string>
 
     <!-- Onboarding -->
     <string name="onboarding_welcome">歡迎使用 Caelum</string>
@@ -242,7 +273,6 @@
     <string name="llm_provider_deepseek">DeepSeek</string>
     <string name="llm_provider_mimo">小米 MiMo</string>
     <string name="llm_provider_kimi">Kimi</string>
-    <string name="llm_provider_custom">自訂</string>
     <string name="llm_base_url">API 伺服器位址</string>
     <string name="llm_model">模型名稱</string>
     <string name="llm_api_key_hint">貼上你的 API 金鑰</string>
@@ -257,8 +287,21 @@
     <string name="llm_delete_session">刪除對話</string>
     <string name="llm_session_title_hint">對話標題</string>
     <string name="llm_no_sessions">尚無對話</string>
+    <plurals name="llm_unread_sessions">
+        <item quantity="other">%1$d 個未讀對話</item>
+    </plurals>
     <string name="llm_stop">停止生成</string>
     <string name="llm_ask_hint">詢問你的考試成績…</string>
+    <string name="llm_thought_process">思考過程</string>
+    <string name="llm_thought_process_icon_desc">模型思考過程</string>
+    <string name="llm_thinking">思考中…</string>
+    <string name="llm_expand_thinking">展開思考過程</string>
+    <string name="llm_collapse_thinking">收起思考過程</string>
+    <string name="llm_search_toggle">聯網搜索</string>
+    <string name="llm_search_supported">聯網搜索：支援</string>
+    <string name="llm_search_unsupported">聯網搜索：不支援</string>
+    <string name="llm_sources">引用來源</string>
+    <string name="llm_open_source">開啟網頁</string>
     <string name="llm_privacy_note">你的訊息與考試資料將傳送給所選的模型提供商。</string>
     <string name="llm_error_not_configured">助手尚未設定</string>
     <string name="llm_error_network">網路錯誤，請檢查網路連線後重試。</string>
@@ -278,6 +321,17 @@
     <string name="llm_delete_provider_confirm">刪除 %1$s？其 API 金鑰將從本機移除。</string>
     <string name="llm_intro_title">啟用 AI 助手</string>
     <string name="llm_intro_desc">先知可以分析你的考試並解答問題。新增模型提供商和 API 金鑰即可開始，也可以稍後再設定中新增。</string>
+    <string name="llm_notification_channel_name">先知回答</string>
+    <string name="push_channel_name">更新與提醒</string>
+    <string name="push_channel_description">考試提醒和應用公告</string>
+    <string name="push_title_exam">考試提醒</string>
+    <string name="push_title_announcement">應用公告</string>
+    <string name="push_title_generic">澄跡</string>
+    <string name="llm_notification_reply_ready">回答已完成</string>
+    <string name="llm_notification_stopped">回答已停止</string>
+    <string name="llm_notification_failed">回答失敗</string>
+    <string name="llm_progress_channel_name">先知回答中</string>
+    <string name="llm_progress_text">正在生成回答…</string>
 
     <!-- AI summary cards -->
     <string name="ai_summary_overview_title">整體學情</string>

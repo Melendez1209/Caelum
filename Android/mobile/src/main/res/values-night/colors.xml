@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Matches the default dark surface so the window does not flash a light colour -->
+    <color name="launch_background">#11140F</color>
+</resources>

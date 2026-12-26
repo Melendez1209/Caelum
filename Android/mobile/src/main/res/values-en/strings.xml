@@ -44,6 +44,11 @@
     <string name="discard">Discard</string>
     <string name="no_mark_entered">Enter at least one mark before saving.</string>
     <string name="mark_exceeds_full">A mark cannot exceed its full mark.</string>
+    <string name="scroll_input">Scroll input</string>
+    <string name="keyboard_input">Keyboard input</string>
+    <string name="not_entered">Not entered</string>
+    <string name="scroll_integer_description">Integer part of the mark, from 0 to %1$s</string>
+    <string name="scroll_fraction_description">Half-point part of the mark: 0 or 5</string>
     <string name="delete_exam_message">The exam and all of its scores will be permanently deleted.</string>
     <string name="no_search_result">No matching exams</string>
     <string name="history_average">Historical average</string>
@@ -85,6 +90,14 @@
     <string name="share_image_saving">Generating image…</string>
     <string name="share_image_failed">Failed to generate image</string>
     <string name="share_via">Share via</string>
+    <string name="share_label_score_share">Score Share</string>
+    <string name="share_label_exam">Exam</string>
+    <string name="share_label_date">Date</string>
+    <string name="share_label_total">Total</string>
+    <string name="share_label_rank">Rank</string>
+    <string name="share_label_vs_history">vs History</string>
+    <string name="share_label_subjects">Subjects</string>
+    <string name="share_label_shared_from">Shared from %1$s</string>
 
     <!-- Account and sign-in -->
     <string name="sign_to">Sign in to your Caelum Account</string>
@@ -96,6 +109,14 @@
     <string name="email">Email</string>
     <string name="email_hint">Enter your email</string>
     <string name="password_hint">Enter your password</string>
+    <string name="confirm_password">Confirm password</string>
+    <string name="password_mismatch">Passwords do not match</string>
+    <string name="signin_email_password_empty">Email and password cannot be empty</string>
+    <string name="signin_login_failed">Login failed, please try again later</string>
+    <string name="signin_registration_failed">Registration failed, please try again later</string>
+    <string name="signin_google_failed">Google login failed. Please try again later.</string>
+    <string name="signin_no_google_account">No Google account available on this device</string>
+    <string name="signin_github_failed">GitHub login failed. Please try again later.</string>
     <string name="forgot_password">Forgot password?</string>
     <string name="no_account">Don\'t have an account?</string>
     <string name="has_account">Already have an account?</string>
@@ -103,7 +124,6 @@
     <string name="google_sign_in">Sign in with Google</string>
     <string name="github_sign_in">Sign in with GitHub</string>
     <string name="email_sign_in">Sign in with Email</string>
-    <string name="register_with_email">Register with Email</string>
 
     <!-- Settings -->
     <string name="follow_system">System</string>
@@ -162,16 +182,24 @@
     <string name="user_type">User type</string>
     <string name="region">Region</string>
     <string name="subjects">Subjects</string>
+    <string name="settings_chat_notifications">Assistant reply notifications</string>
+    <string name="settings_chat_notifications_desc">Notify when a reply finishes or is interrupted while you are away from the chat</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_push_notifications">Push notifications</string>
+    <string name="settings_push_notifications_desc">Receive exam reminders and app announcements</string>
 
     <!-- Privacy -->
     <string name="privacy_settings">Privacy</string>
-    <string name="privacy_settings_desc">Biometric lock, screenshot protection and sharing checks</string>
+    <string name="privacy_settings_desc">Biometric lock, screenshot protection, sharing checks and crash reports</string>
     <string name="privacy_biometric">Biometric lock</string>
     <string name="privacy_biometric_desc">Choose which screens require verification</string>
     <string name="privacy_biometric_enable">Enable biometric lock</string>
     <string name="privacy_lock_timeout">Auto-lock after</string>
     <string name="privacy_lock_timeout_desc">Re-verify after the app stays in the background</string>
-    <string name="privacy_timeout_minutes">%1$d minutes</string>
+    <plurals name="privacy_timeout_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
     <plurals name="privacy_timeout_hours">
         <item quantity="one">%1$d hour</item>
         <item quantity="other">%1$d hours</item>
@@ -190,6 +218,8 @@
     <string name="privacy_verify_subtitle">Confirm it is you to continue</string>
     <string name="privacy_verify_action">Verify</string>
     <string name="privacy_verify_cancel">Cancel</string>
+    <string name="privacy_crash_reporting">Crash reports</string>
+    <string name="privacy_crash_reporting_desc">Send crash reports to help fix bugs. Includes stack traces, device and app version, but no marks, chats or account details.</string>
 
     <!-- Onboarding -->
     <string name="onboarding_welcome">Welcome to Caelum</string>
@@ -245,7 +275,6 @@
     <string name="llm_provider_deepseek">DeepSeek</string>
     <string name="llm_provider_mimo">MiMo</string>
     <string name="llm_provider_kimi">Kimi</string>
-    <string name="llm_provider_custom">Custom</string>
     <string name="llm_base_url">API base URL</string>
     <string name="llm_model">Model name</string>
     <string name="llm_api_key_hint">Paste your API key</string>
@@ -260,8 +289,22 @@
     <string name="llm_delete_session">Delete chat</string>
     <string name="llm_session_title_hint">Chat title</string>
     <string name="llm_no_sessions">No chats yet</string>
+    <plurals name="llm_unread_sessions">
+        <item quantity="one">%1$d unread chat</item>
+        <item quantity="other">%1$d unread chats</item>
+    </plurals>
     <string name="llm_stop">Stop generating</string>
     <string name="llm_ask_hint">Ask about your exams…</string>
+    <string name="llm_thought_process">Thought process</string>
+    <string name="llm_thought_process_icon_desc">Model thought process</string>
+    <string name="llm_thinking">Thinking…</string>
+    <string name="llm_expand_thinking">Show thought process</string>
+    <string name="llm_collapse_thinking">Hide thought process</string>
+    <string name="llm_search_toggle">Web search</string>
+    <string name="llm_search_supported">Web search: supported</string>
+    <string name="llm_search_unsupported">Web search: not supported</string>
+    <string name="llm_sources">Sources</string>
+    <string name="llm_open_source">Open page</string>
     <string name="llm_privacy_note">Your messages and exam data are sent to the selected model provider.</string>
     <string name="llm_error_not_configured">The assistant is not configured</string>
     <string name="llm_error_network">Network error. Check your connection and try again.</string>
@@ -281,6 +324,17 @@
     <string name="llm_delete_provider_confirm">Delete %1$s? Its API key will be removed from this device.</string>
     <string name="llm_intro_title">Enable the AI assistant</string>
     <string name="llm_intro_desc">先知 can analyse your exams and answer questions. Add a model provider and its API key to get started, or do it later in settings.</string>
+    <string name="llm_notification_channel_name">Assistant replies</string>
+    <string name="llm_notification_reply_ready">Reply ready</string>
+    <string name="llm_notification_stopped">Generation stopped</string>
+    <string name="llm_notification_failed">Reply failed</string>
+    <string name="push_channel_name">Updates and reminders</string>
+    <string name="push_channel_description">Exam reminders and app announcements</string>
+    <string name="push_title_exam">Exam reminder</string>
+    <string name="push_title_announcement">Caelum update</string>
+    <string name="push_title_generic">Caelum</string>
+    <string name="llm_progress_channel_name">Assistant generation</string>
+    <string name="llm_progress_text">Generating a reply…</string>
 
     <!-- AI summary cards -->
     <string name="ai_summary_overview_title">Overall summary</string>

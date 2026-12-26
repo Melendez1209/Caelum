@@ -3,6 +3,8 @@ package com.melendez.caelum.ui.screens.settings
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
@@ -18,6 +20,7 @@ import com.melendez.caelum.R
 import com.melendez.caelum.ui.components.LocalScreenType
 import com.melendez.caelum.ui.components.PreferenceDropdown
 import com.melendez.caelum.ui.components.PreferenceSubtitle
+import com.melendez.caelum.ui.components.PreferenceSwitch
 import com.melendez.caelum.ui.components.SharedTopBar
 import com.melendez.caelum.ui.components.generalsets.RegionField
 import com.melendez.caelum.ui.components.generalsets.SubjectSelector
@@ -103,6 +106,18 @@ fun General_Content(modifier: Modifier) {
                         else selectedSubjects + key
                     )
                 }
+            )
+        }
+
+        item { PreferenceSubtitle(text = stringResource(R.string.settings_notifications)) }
+        item {
+            val pushEnabled = settings?.pushNotificationEnabled ?: true
+            PreferenceSwitch(
+                title = stringResource(id = R.string.settings_push_notifications),
+                description = stringResource(id = R.string.settings_push_notifications_desc),
+                icon = Icons.Rounded.NotificationsActive,
+                isChecked = pushEnabled,
+                onClick = { preferenceUtil.setPushNotificationEnabled(!pushEnabled) }
             )
         }
     }

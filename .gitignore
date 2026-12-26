@@ -70,6 +70,8 @@ AppPackages/
 *.dex
 local.properties
 proguard/
+Android/mobile/release/
+Android/mobile/schemas/
 
 # HarmonyOS
 .hvigor/
@@ -83,3 +85,8 @@ hvigor/
 *.tmp
 *.temp
 *.bak
+
+# Agent skills installed locally by the skills CLI
+.agents/skills/
+skills-lock.json
+

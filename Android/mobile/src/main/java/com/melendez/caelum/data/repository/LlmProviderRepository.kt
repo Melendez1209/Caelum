@@ -20,11 +20,12 @@ class LlmProviderRepository(
     val providers: Flow<List<LlmProvider>> = dao.providers()
 
     override suspend fun currentConfig(): LlmProviderConfig? {
-        val active = dao.active() ?: return null
+        (val id, val baseUrl, val model, val optionValue) = dao.active() ?: return null
         return LlmProviderConfig(
-            baseUrl = active.baseUrl,
-            model = active.model,
-            apiKey = secrets.read(keySlot(active.id)).orEmpty()
+            baseUrl = baseUrl,
+            model = model,
+            apiKey = secrets.read(keySlot(id)).orEmpty(),
+            optionValue = optionValue
         )
     }
 
@@ -79,7 +80,7 @@ class LlmProviderRepository(
     }
 
     /** The stored key of one provider, used when refreshing its model list. */
-    suspend fun apiKey(id: Long): String = secrets.read(keySlot(id)).orEmpty()
+    fun apiKey(id: Long): String = secrets.read(keySlot(id)).orEmpty()
 
     /** Decodes the stored model list of one provider for the picker. */
     fun modelsOf(provider: LlmProvider): List<String> =

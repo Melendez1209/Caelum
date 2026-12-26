@@ -30,10 +30,7 @@ import java.io.File
         LlmProvider::class,
         AiSummary::class
     ],
-    // Bumped when the AI summary table (2), the privacy flags (3) and the lock timeout (4)
-    // were added; the pre-release database is rebuilt destructively rather than migrated
-    version = 4,
-    exportSchema = false
+    version = 1
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun settingsDao(): SettingsDao
@@ -77,19 +74,19 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addCallback(object : Callback() {
-                        override fun onCreate(db: SupportSQLiteDatabase) {
-                            super.onCreate(db)
-                            Log.d(TAG, "Database created successfully")
-                        }
+                    .addCallback(
+                        object : Callback() {
+                            override fun onCreate(db: SupportSQLiteDatabase) {
+                                super.onCreate(db)
+                                Log.d(TAG, "Database created successfully")
+                            }
 
-                        override fun onOpen(db: SupportSQLiteDatabase) {
-                            super.onOpen(db)
-                            Log.d(TAG, "Database opened successfully")
+                            override fun onOpen(db: SupportSQLiteDatabase) {
+                                super.onOpen(db)
+                                Log.d(TAG, "Database opened successfully")
+                            }
                         }
-                    })
-                    // The Android database is pre-release, so a schema change simply rebuilds it.
-                    .fallbackToDestructiveMigration(dropAllTables = true)
+                    )
                     .build().also {
                         Log.d(TAG, "Database instance built successfully")
                     }

@@ -79,4 +79,16 @@ interface SettingsDao {
 
     @Query("UPDATE settings SET shareAuthRequired = :enabled WHERE id = 1")
     suspend fun updateShareAuth(enabled: Boolean)
+
+    @Query("UPDATE settings SET crashReportingEnabled = :enabled WHERE id = 1")
+    suspend fun updateCrashReportingEnabled(enabled: Boolean)
+
+    @Query("UPDATE settings SET chatNotificationEnabled = :enabled WHERE id = 1")
+    suspend fun updateChatNotificationEnabled(enabled: Boolean)
+
+    @Query("UPDATE settings SET pushNotificationEnabled = :enabled WHERE id = 1")
+    suspend fun updatePushNotificationEnabled(enabled: Boolean)
+
+    @Query("UPDATE settings SET searchEnabled = :enabled WHERE id = 1")
+    suspend fun updateSearchEnabled(enabled: Boolean)
 }

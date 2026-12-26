@@ -31,6 +31,7 @@ class LlmSettingsViewModel(application: Application) : AndroidViewModel(applicat
                             name = provider.name,
                             model = provider.model,
                             baseUrl = provider.baseUrl,
+                            optionValue = provider.optionValue,
                             models = deps.llmProviderRepository.modelsOf(provider),
                             modelsLoading = old?.modelsLoading ?: false,
                             modelsError = old?.modelsError,
@@ -57,14 +58,15 @@ class LlmSettingsViewModel(application: Application) : AndroidViewModel(applicat
 
     /** Re-fetches the model list of one provider and keeps its current model when still valid. */
     fun refreshModels(id: Long) {
-        val provider = _uiState.value.providers.firstOrNull { it.id == id } ?: return
-        if (provider.modelsLoading) return
+        (val model, val baseUrl, val modelsLoading) = _uiState.value.providers.firstOrNull { it.id == id }
+            ?: return
+        if (modelsLoading) return
         viewModelScope.launch {
             updateProvider(id) { it.copy(modelsLoading = true, modelsError = null) }
             val key = deps.llmProviderRepository.apiKey(id)
-            val result = deps.llmService.listModels(provider.baseUrl, key)
+            val result = deps.llmService.listModels(baseUrl, key)
             if (result.isSuccess) {
-                val selected = provider.model.ifBlank { result.models.firstOrNull().orEmpty() }
+                val selected = model.ifBlank { result.models.firstOrNull().orEmpty() }
                 deps.llmProviderRepository.updateModels(id, result.models, selected)
                 updateProvider(id) {
                     it.copy(modelsLoading = false, modelsError = null)

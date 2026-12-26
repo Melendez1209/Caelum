@@ -44,9 +44,10 @@ sealed class Screens : NavKey {
     @Serializable
     data class Detail(val examId: Long = 0L) : NavKey
 
-    /** Assistant chat. A non-zero [examId] links the session to that exam's scores. */
+    /** Assistant chat. A non-zero [examId] links the session to that exam's scores, and a non-zero
+     * [sessionId] opens that conversation (used when the student taps a reply notification). */
     @Serializable
-    data class Prophets(val examId: Long = 0L) : NavKey
+    data class Prophets(val examId: Long = 0L, val sessionId: Long = 0L) : NavKey
 
     @Serializable
     data object LlmSettings : NavKey
